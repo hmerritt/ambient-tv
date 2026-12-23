@@ -1,6 +1,6 @@
-import { VideoView, useVideoPlayer } from "expo-video";
+import { VideoView, setVideoCacheSizeAsync, useVideoPlayer } from "expo-video";
 import React, { useCallback, useEffect, useRef } from "react";
-import { Animated, Image, StyleSheet } from "react-native";
+import { Animated, Image, Platform, StyleSheet } from "react-native";
 import { useDispatch } from "react-redux";
 
 import env from "@/env";
@@ -11,8 +11,16 @@ import {
 } from "@/state/reducers/bgImageReducer";
 import { isVideo } from "@/utils/assets";
 
+// Android buffers multiple loops of short clips. Share a small cache across both scenes.
+const useCaching = Platform.OS === "android";
+if (useCaching) {
+    setVideoCacheSizeAsync(128 * 1024 * 1024).catch((error) =>
+        console.warn("Could not set video cache size", error)
+    );
+}
+
 const BackgroundVideo = ({ src, onReady, onError }) => {
-    const player = useVideoPlayer(src, (videoPlayer) => {
+    const player = useVideoPlayer({ uri: src, useCaching }, (videoPlayer) => {
         videoPlayer.loop = true;
         videoPlayer.muted = true;
     });

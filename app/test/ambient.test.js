@@ -5,7 +5,8 @@ import reducer, {
     backgroundReady,
     backgroundSelected,
     fadeFinished,
-    nextBackground
+    nextBackground,
+    slideshowFocusChanged
 } from "../src/state/reducers/bgImageReducer";
 
 const env = { APP_SERVER_URL: "https://example.org", RSS_URL: "https://example.org/rss" };
@@ -103,6 +104,35 @@ test("only a ready background replaces the visible photo and credit", () => {
     expect(state.previous).toBe(visible);
     expect(state.current.attribution).toBe(hills);
     expect(reducer(state, fadeFinished(6)).previous).toBeNull();
+});
+
+test("a hidden launcher ignores refreshes while the screensaver can load", () => {
+    const selectBeach = backgroundSelected({ attempt: 0, background: { src: beach } });
+    let launcher = reducer(undefined, selectBeach);
+    launcher = reducer(launcher, backgroundReady(0));
+    const visible = launcher.current;
+    launcher = reducer(launcher, slideshowFocusChanged(false));
+    expect(reducer(launcher, nextBackground())).toBe(launcher);
+
+    const dream = reducer(undefined, selectBeach);
+    expect(reducer(dream, backgroundReady(0)).current.src).toBe(beach);
+
+    launcher = reducer(launcher, slideshowFocusChanged(true));
+    expect(launcher.current).toBe(visible);
+    expect(launcher.loading).toBe(false);
+    expect(reducer(launcher, nextBackground()).loading).toBe(true);
+});
+
+test("losing focus discards an unfinished load and ignores its late callbacks", () => {
+    const selectVideo = backgroundSelected({ attempt: 0, background: { src: hills } });
+    let state = reducer(undefined, selectVideo);
+    state = reducer(state, slideshowFocusChanged(false));
+    expect(state.pending).toBeNull();
+    state = reducer(state, slideshowFocusChanged(true));
+    expect(state.loading).toBe(true);
+    expect(reducer(state, selectVideo)).toBe(state);
+    expect(reducer(state, backgroundReady(0))).toBe(state);
+    expect(reducer(state, backgroundFailed(0))).toBe(state);
 });
 
 for (const method of ["rss", "app-server"]) {

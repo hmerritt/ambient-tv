@@ -4,6 +4,7 @@ const slideshow = createSlice({
     name: "bgImage",
     initialState: {
         showControls: false,
+        focused: true,
         attempt: 0,
         loading: true,
         pending: null,
@@ -14,13 +15,24 @@ const slideshow = createSlice({
         controlsToggle(state, { payload }) {
             state.showControls = payload ?? !state.showControls;
         },
+        slideshowFocusChanged(state, { payload: focused }) {
+            state.focused = focused;
+            if (focused) return;
+            state.previous = null;
+            if (state.pending) {
+                // Ignore any late frame from the unmounted asset.
+                state.attempt++;
+                state.pending = null;
+            }
+        },
         nextBackground(state) {
+            if (!state.focused) return;
             state.attempt++;
             state.loading = true;
             state.pending = null;
         },
         backgroundSelected(state, { payload: { attempt, background } }) {
-            if (attempt !== state.attempt || !state.loading) return;
+            if (!state.focused || attempt !== state.attempt || !state.loading) return;
             if (background.src === state.current?.src) {
                 // A single-item feed can stay on screen without another fade.
                 state.loading = false;
@@ -29,7 +41,7 @@ const slideshow = createSlice({
             state.pending = { ...background, renderId: attempt };
         },
         backgroundFailed(state, { payload: attempt }) {
-            if (attempt !== state.attempt || !state.loading) return;
+            if (!state.focused || attempt !== state.attempt || !state.loading) return;
             state.pending = null;
             state.loading = false;
         },
@@ -49,6 +61,7 @@ const slideshow = createSlice({
 
 export const {
     controlsToggle,
+    slideshowFocusChanged,
     nextBackground,
     backgroundSelected,
     backgroundFailed,

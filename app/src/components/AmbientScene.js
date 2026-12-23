@@ -17,7 +17,7 @@ const AmbientScene = ({ interactive = true, requestLocationPermission = true }) 
         <Provider store={store}>
             <View style={styles.root}>
                 <Title />
-                <BGSlideshow />
+                <BGSlideshow interactive={interactive} />
                 <Overlay requestLocationPermission={requestLocationPermission} />
                 {interactive && <Controls />}
             </View>
