@@ -5,19 +5,19 @@
     "scripts": {
         "start": "expo start --tunnel ngrok",
         "android": "expo start --android --tunnel ngrok",
-        "android:build": "expo export --platform android && yarn dlx eas-cli@latest build --platform android --profile production --local",
-        "android:build:development": "expo export --platform android && yarn dlx eas-cli@latest build --platform android --profile development --local --clear-cache",
-        "android:build:remote": "yarn dlx eas-cli@latest build --platform android --profile production",
-        "android:build:development:remote": "yarn dlx eas-cli@latest build --platform android --profile development",
+        "android:build": "expo export --platform android && bunx --package eas-cli@latest eas build --platform android --profile production --local",
+        "android:build:development": "expo export --platform android && bunx --package eas-cli@latest eas build --platform android --profile development --local --clear-cache",
+        "android:build:remote": "bunx --package eas-cli@latest eas build --platform android --profile production",
+        "android:build:development:remote": "bunx --package eas-cli@latest eas build --platform android --profile development",
         "ios": "expo start --ios",
-        "ios:build:remote": "yarn dlx eas-cli@latest build --platform ios --profile production",
-        "ios:build:development:remote": "yarn dlx eas-cli@latest build --platform ios --profile development",
+        "ios:build:remote": "bunx --package eas-cli@latest eas build --platform ios --profile production",
+        "ios:build:development:remote": "bunx --package eas-cli@latest eas build --platform ios --profile development",
         "web": "expo start --web",
         "web:build": "expo export --platform web",
         "typecheck": "tsc --noEmit",
         "format:check": "prettier --check \"app/**/*.{ts,tsx,js,jsx}\" \"src/**/*.{ts,tsx,js,jsx}\" \"plugins/**/*.{ts,tsx,js,jsx}\" \"*.{json,js,ts}\"",
         "doctor": "expo-doctor",
-        "update": "yarn upgrade-interactive"
+        "update": "bun update --interactive"
     },
     "dependencies": {
         "@expo/metro-runtime": "~58.0.19",
@@ -37,11 +37,11 @@
         "expo-router": "~58.1.2",
         "expo-splash-screen": "~58.0.16",
         "expo-status-bar": "~58.0.6",
-        "expo-video": "patch:expo-video@npm%3A58.0.14#~/.yarn/patches/expo-video-npm-58.0.14-71ece57b04.patch",
+        "expo-video": "58.0.14",
         "moment": "2.31.0",
         "react": "19.3.0",
         "react-dom": "19.3.0",
-        "react-native": "npm:react-native-tvos@0.88-stable",
+        "react-native": "npm:react-native-tvos@0.88.2-0",
         "react-native-gesture-handler": "~3.3.0",
         "react-native-reanimated": "4.7.1",
         "react-native-rss-parser": "1.5.1",
@@ -64,11 +64,22 @@
         "prettier": "3.10.3",
         "typescript": "~6.0.3"
     },
-    "resolutions": {
-        "@expo/fingerprint/minimatch": "11.0.22",
-        "@expo/ngrok/uuid": "14.0.3",
-        "react-native-rss-parser/xmldom": "npm:@xmldom/xmldom@^0.8.15",
-        "simple-plist/plist": "6.0.2"
+    "patchedDependencies": {
+        "expo-video@58.0.14": "patches/expo-video@58.0.14.patch"
+    },
+    "overrides": {
+        "@expo/fingerprint": {
+            "minimatch": "11.0.22"
+        },
+        "@expo/ngrok": {
+            "uuid": "14.0.3"
+        },
+        "react-native-rss-parser": {
+            "xmldom": "npm:@xmldom/xmldom@^0.8.15"
+        },
+        "simple-plist": {
+            "plist": "6.0.2"
+        }
     },
     "expo": {
         "autolinking": {
@@ -85,8 +96,9 @@
         }
     },
     "engines": {
+        "bun": ">=1.5.0",
         "node": "^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0"
     },
     "private": true,
-    "packageManager": "yarn@4.19.0"
+    "packageManager": "bun@1.5.0"
 }

@@ -4,13 +4,17 @@
     },
     "build": {
         "development": {
+            "bun": "1.5.0",
             "developmentClient": false,
             "distribution": "internal"
         },
         "preview": {
+            "bun": "1.5.0",
             "distribution": "internal"
         },
-        "production": {}
+        "production": {
+            "bun": "1.5.0"
+        }
     },
     "submit": {
         "production": {}

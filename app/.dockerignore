@@ -1,0 +1,2 @@
+# The build image only needs tools. Compose mounts the project at runtime.
+*

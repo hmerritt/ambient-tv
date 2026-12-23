@@ -1,7 +1,7 @@
 node_modules/**/*
+.yarn/
 .expo/*
 .keys/*
-npm-debug.*
 *.jks
 *.p8
 *.p12
@@ -52,15 +52,7 @@ local.properties
 
 # node.js
 #
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
 node_modules/
-npm-debug.log
-yarn-error.log
 
 # BUCK
 buck-out/
@@ -123,15 +115,7 @@ local.properties
 
 # node.js
 #
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
 node_modules/
-npm-debug.log
-yarn-error.log
 
 # BUCK
 buck-out/

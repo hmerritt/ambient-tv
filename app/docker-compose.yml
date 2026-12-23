@@ -1,10 +1,6 @@
 services:
     app-build:
-        image: hmerritt/android-sdk:latest
-        # build:
-        #   context: .
-        #   dockerfile: ./Dockerfile
-        # network_mode: "host"
+        build: .
         ports:
             - 8081:8081
             - 5000:5000
