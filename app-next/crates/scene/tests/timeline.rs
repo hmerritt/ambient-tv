@@ -21,6 +21,24 @@ fn fades_are_symmetric() {
     }
 }
 #[test]
+fn first_background_after_retry_or_resume_has_a_short_fade() {
+    let mut t = Timeline::new(120);
+    t.fail(10);
+    t.show(5010);
+    assert_eq!(t.blend(5010), 0.);
+    assert!((t.blend(5260) - 0.5).abs() < 0.001);
+    assert_eq!(t.finish, 5510);
+    assert_eq!(t.blend(5510), 1.);
+    assert_eq!(t.rotate, 125010);
+    t.show(125010);
+    assert!((t.blend(126510) - 0.5).abs() < 0.001);
+    assert_eq!(t.finish, 128010);
+    assert_eq!(t.blend(128010), 1.);
+    t.suspend();
+    t.show(130000);
+    assert_eq!(t.finish, 130500);
+}
+#[test]
 fn remote_skip_and_sleep() {
     let mut t = Timeline::new(120);
     t.show(0);
@@ -37,7 +55,13 @@ fn remote_skip_and_sleep() {
 fn skip_during_blend() {
     let mut t = Timeline::new(120);
     t.show(0);
-    t.press(500);
+    t.press(50);
+    let before = t.blend(200);
+    assert!(t.press(200));
+    assert_eq!(t.blend(200), before);
+    assert_eq!(t.finish, 350);
+    assert_eq!(t.blend(350), 1.);
+    t.show(500);
     let before = t.blend(800);
     assert!(t.press(800));
     assert_eq!(t.blend(800), before);
@@ -50,6 +74,7 @@ fn skip_during_blend() {
 #[derive(Default)]
 struct Recording {
     labels: Vec<(String, f32, (f32, f32))>,
+    opacity: Vec<f32>,
     images: Vec<Rect>,
     fills: Vec<Rect>,
 }
@@ -68,9 +93,10 @@ impl Draw for Recording {
         pos: (f32, f32),
         _: (f32, f32),
         _: u32,
-        _: f32,
+        alpha: f32,
     ) -> (f32, f32) {
         self.labels.push((v.to_string(), s, pos));
+        self.opacity.push(alpha);
         (100., s)
     }
 }
@@ -96,6 +122,13 @@ fn tv_layout() {
     view.draw(&mut rec, &t, 0);
     assert_eq!(rec.labels[0], ("Ambient TV".into(), 30., (960., 540.)));
     t.show(10);
+    let mut opening = Recording::default();
+    view.draw(&mut opening, &t, 260);
+    assert_eq!(opening.labels[0].0, "Ambient TV");
+    assert!((opening.opacity[0] - 0.5).abs() < 0.001);
+    let mut opening = Recording::default();
+    view.draw(&mut opening, &t, 510);
+    assert_eq!(opening.labels[0].0, "12:45");
     t.press(3000);
     view.credits = Some(&credit);
     view.draw(&mut rec, &t, 5000);
@@ -104,4 +137,8 @@ fn tv_layout() {
     assert_eq!(rec.labels[3], ("Test Title".into(), 26., (110., 962.)));
     assert_eq!(rec.images[0], Rect(1775., 505., 70., 70.));
     assert_eq!(rec.fills[0], Rect(0., 864., 1920., 216.));
+    t.show(6000);
+    let mut rec = Recording::default();
+    view.draw(&mut rec, &t, 6100);
+    assert_eq!(rec.labels[0].0, "12:45");
 }

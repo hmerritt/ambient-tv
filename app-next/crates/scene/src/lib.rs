@@ -1,6 +1,7 @@
 //! Display-independent slideshow timing and layout, in monotonic milliseconds.
 use data::{Item, Weather};
 use runtime_core::Rect;
+pub const INITIAL_FADE: u64 = 500;
 pub const FADE: u64 = 3000;
 pub const TIMEOUT: u64 = 15000;
 pub const NEVER: u64 = u64::MAX;
@@ -33,6 +34,8 @@ pub struct Timeline {
     pub overlay: u64,
     pub since: u64,
     pub finish: u64,
+    // Keep the original curve when a skip moves the finish time forward.
+    duration: u64,
     interval: u64,
     controls: u64,
     last_skip: Option<u64>,
@@ -46,6 +49,7 @@ impl Timeline {
             overlay: NEVER,
             since: NEVER,
             finish: 0,
+            duration: INITIAL_FADE,
             interval: if seconds == 0 {
                 120000
             } else {
@@ -59,6 +63,8 @@ impl Timeline {
     pub fn suspend(&mut self) {
         self.controls = NEVER;
         self.deadline = NEVER;
+        // The host releases both backgrounds when it loses its surface.
+        self.since = NEVER;
         self.finish = 0;
         self.rotate = 0;
     }
@@ -70,8 +76,13 @@ impl Timeline {
         if self.overlay == NEVER {
             self.overlay = now
         }
+        self.duration = if self.since == NEVER {
+            INITIAL_FADE
+        } else {
+            FADE
+        };
         self.since = now;
-        self.finish = now + FADE;
+        self.finish = now + self.duration;
         self.retry = false;
         self.later(now);
     }
@@ -114,11 +125,11 @@ impl Timeline {
         if now >= self.finish {
             return 1.;
         }
-        if self.finish >= self.since + FADE {
-            return fade(now, self.since, FADE);
+        if self.finish >= self.since + self.duration {
+            return fade(now, self.since, self.duration);
         }
         let cut = self.finish.saturating_sub(150);
-        let base = fade(cut, self.since, FADE);
+        let base = fade(cut, self.since, self.duration);
         base + (1. - base) * fade(now, cut, 150)
     }
     pub fn next(&self, now: u64) -> u64 {
@@ -190,7 +201,8 @@ impl Overlay<'_> {
         let Rect(_, _, w, h) = self.screen;
         let (d, s) = (self.dp, self.sp);
         let white = 0xffffff;
-        if !self.fallback && (t.since == NEVER || now < t.since + 1500) {
+        let loading = t.since == NEVER;
+        if !self.fallback && (loading || (t.duration == INITIAL_FADE && now < t.finish)) {
             c.text(
                 self.title,
                 15. * s,
@@ -198,7 +210,7 @@ impl Overlay<'_> {
                 (w / 2., h / 2.),
                 (0.5, 0.5),
                 0x444444,
-                1. - fade(now, t.since, 1500),
+                if loading { 1. } else { 1. - t.blend(now) },
             );
         }
         if t.overlay == NEVER {

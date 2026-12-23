@@ -4,6 +4,8 @@ Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The
 
 ## POCO X7 Pro
 
+These historical measurements used the original three-second opening fade and screenshot polling. The current Rust app fades in its first background over 500 ms. Use the [paired video benchmark](#paired-video-benchmark) below for decoder timing and memory categories.
+
 The physical device reported model 2412DPC0AG, API 37, Mali-G720 MC7, 2712 × 1220 in landscape and 520 dpi. Android reported thermal status 0 before and after. The phone stayed at its existing display settings. The comparison used the same synthetic 960 × 540 H.264 video at 24 fps, captions and clock, served through localhost. Both caches were warmed. Each iteration force-stopped only the test process, launched it from cold, then sampled after the fade. Order alternated across five pairs. See [raw samples](evidence/poco.json).
 
 | Measurement | Original median | Rust median | Original p95 | Rust p95 |
@@ -65,11 +67,36 @@ Run `python tools/fixtures.py` in a separate terminal. Set `.work/fixtures/mode`
 ```powershell
 adb -s $serial reverse tcp:8765 tcp:8765
 python tools/dream_cycles.py $serial --cycles 30
-android\gradlew.bat -p android :app:assembleBenchmark -PambientConfig=benchmark
-python tools/compare.py $serial --pairs 5 --tag video
 ```
 
-The comparison requires both fixture builds installed as described above. Stop the standalone fixture server before `python tools/soak.py $serial --hours 8`. It runs its own loopback server, switches to 503 responses for two minutes every half hour and samples the app every 30 seconds. A warm cache may satisfy all reads during an outage. Use an empty test cache at startup. The optional `--shutdown-emulator` flag is only for a dedicated disposable instance. To stop early, create `.work/stop-soak`. The run writes `.work/soak.jsonl` and then `.work/soak-summary.json`. Inspect the trend after warm-up before drawing conclusions.
+## Paired video benchmark
+
+Use the two isolated test packages described above, an unlocked device, and the fixture server in video mode. Run from `app-next`. The reference fixture needs the same decoder measurement as Rust. Apply the [test-only patch](tools/reference-decode.patch) in the **isolated copy** of the Expo project after installing dependencies and configuring the reference app. It targets expo-video 58.0.14 and Media3 1.9.1. Set `$reference` to the copy containing `node_modules` and `android`.
+
+```powershell
+$patch = (Resolve-Path tools/reference-decode.patch).Path
+git -C $reference apply --check $patch
+git -C $reference apply $patch
+& "$reference\android\gradlew.bat" -p "$reference\android" :app:assembleRelease '-PreactNativeArchitectures=arm64-v8a,x86_64'
+adb -s $serial install -r "$reference\android\app\build\outputs\apk\release\app-release.apk"
+android\gradlew.bat -p android :app:assembleBenchmark -PambientConfig=benchmark
+adb -s $serial install -r android/app/build/outputs/apk/benchmark/app-benchmark.apk
+adb -s $serial reverse tcp:8765 tcp:8765
+python tools/compare.py $serial --pairs 1 --tag warmup
+python tools/compare.py $serial --pairs 5 --tag video
+python -m unittest discover -s tools
+```
+
+The runner alternates launch order and saves each run in `.work/<tag>/samples.json`. The final `summary.json` includes sample counts, medians and nearest-rank p95s. Missing measurements are null and excluded from aggregates. Check that both builds have a decoder sample in every pair.
+
+- `first_decoded_ms` runs from a unique device log marker immediately before `am start -W` to the first nonempty video output buffer dequeued by the player, excluding codec configuration. Both timestamps come from logcat and the output must belong to the launched process. This includes launch and media preparation. The separate Android `launch_ms` overlaps that time.
+- `first_release_ms` measures the later handoff to the surface on phones that log video buffer releases. An unpatched reference APK can supply this value but has no dequeue measurement. Neither event measures display presentation.
+- `pss_kib` and `memory_kib` come from a single `dumpsys meminfo` reading seven seconds after Android returns from launch. The summary uses MiB for total PSS, graphics, Java and native heaps, code, stack, private other and system. Each category is aggregated independently. Emulator graphics accounting can be incomplete.
+- The default run checks the settled color bars after sampling. Add `--poll-visible` in a separate run for the legacy `visible_upper_ms` screenshot measurement. Repeated ADB captures can perturb startup and include the fade, polling and image transfer.
+
+## Endurance test
+
+Stop the standalone fixture server before `python tools/soak.py $serial --hours 8`. It runs its own loopback server, switches to 503 responses for two minutes every half hour and samples the app every 30 seconds. A warm cache may satisfy all reads during an outage. Use an empty test cache at startup. The optional `--shutdown-emulator` flag is only for a dedicated disposable instance. To stop early, create `.work/stop-soak`. The run writes `.work/soak.jsonl` and then `.work/soak-summary.json`. Inspect the trend after warm-up before drawing conclusions.
 
 ## Open qualification work
 

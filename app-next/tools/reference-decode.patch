@@ -1,0 +1,36 @@
+--- a/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt
++++ b/node_modules/expo-video/android/src/main/java/expo/modules/video/player/VideoPlayer.kt
+@@ -16,6 +16,7 @@
+ import androidx.media3.common.TrackSelectionParameters
+ import androidx.media3.common.Tracks
+ import androidx.media3.common.util.UnstableApi
++import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+ import androidx.media3.exoplayer.DecoderReuseEvaluation
+ import androidx.media3.exoplayer.DefaultRenderersFactory
+ import androidx.media3.exoplayer.ExoPlayer
+@@ -63,4 +64,24 @@
+   // This improves the performance of playing DRM-protected content
+-  private var renderersFactory = DefaultRenderersFactory(context)
++  private var renderersFactory = object : DefaultRenderersFactory(context) {
++    override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
++      val factory = super.getCodecAdapterFactory()
++      return MediaCodecAdapter.Factory { config ->
++        val codec = factory.createAdapter(config)
++        if (config.format.sampleMimeType?.startsWith("video/") != true) codec
++        else object : MediaCodecAdapter by codec {
++          private var first = true
++          override fun dequeueOutputBufferIndex(info: android.media.MediaCodec.BufferInfo): Int {
++            val index = codec.dequeueOutputBufferIndex(info)
++            if (first && index >= 0 && info.size > 0 &&
++                (info.flags and android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
++              android.util.Log.i("AmbientBench", "First decoded video frame")
++              first = false
++            }
++            return index
++          }
++        }
++      }
++    }
++  }
+     .forceEnableMediaCodecAsynchronousQueueing()
+     .setEnableDecoderFallback(true)

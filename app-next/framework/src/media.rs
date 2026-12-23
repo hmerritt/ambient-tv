@@ -148,6 +148,7 @@ impl Worker {
         let mut epoch = None;
         let mut eof = false;
         let mut output = false;
+        let mut first_frame = true;
         let mut last_frame = Instant::now();
         while !self.stop.load(Acquire) {
             if last_frame.elapsed() > Duration::from_secs(15) {
@@ -200,6 +201,12 @@ impl Worker {
             }
             let show = info.size > 0;
             if show {
+                // Timestamp the first decoded picture before pacing or surface handoff.
+                // Unlike the playback epoch, this marker must not reset on loop.
+                if first_frame && info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG == 0 {
+                    log("First decoded video frame");
+                    first_frame = false;
+                }
                 let (start, base) = *epoch.get_or_insert((Instant::now(), info.presentationTimeUs));
                 let delay = Duration::from_micros(
                     info.presentationTimeUs.saturating_sub(base).max(0) as u64,
