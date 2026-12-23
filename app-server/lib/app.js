@@ -1,7 +1,6 @@
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
-const bugcatch = require("@bug-catch/server");
 
 const pkg = require("../package.json");
 const assetsRoute = require("./routes/assetsRoute");
@@ -25,12 +24,13 @@ server.get("/", (req, res) => {
     });
 });
 
-//  Applly bug-catch as middleware
+// Load the optional reporting middleware only when configured.
 if (
     process.env.BUGCATCH_TOKEN &&
     process.env.BUGCATCH_MONGO_URI &&
     process.env.BUGCATCH_MONGO_URI.length > 5
 ) {
+    const bugcatch = require("@bug-catch/server");
     server.use(
         "/bug-catch",
         bugcatch({
@@ -59,8 +59,4 @@ server.use((err, req, res, next) => {
     });
 });
 
-// Start server
-const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-    console.log(`\n=== API listening on port ${PORT} ===\n`);
-});
+module.exports = server;

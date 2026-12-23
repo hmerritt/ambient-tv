@@ -5,25 +5,31 @@
     "main": "index.js",
     "scripts": {
         "start": "node index.js",
-        "start:watch": "nodemon index.js"
+        "start:watch": "node --watch index.js",
+        "test": "node --test"
     },
     "dependencies": {
         "@bug-catch/server": "^3.3.8",
-        "backblaze-b2": "^1.5.0",
-        "body-parser": "^1.19.0",
-        "cors": "^2.8.5",
-        "cron": "^1.8.2",
-        "debug": "^4.3.1",
-        "dotenv": "^8.2.0",
-        "express": "^4.17.1"
+        "backblaze-b2": "^1.7.1",
+        "body-parser": "^2.4.0",
+        "cors": "^2.8.6",
+        "cron": "^5.0.1",
+        "debug": "^4.4.3",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0"
     },
-    "devDependencies": {
-        "nodemon": "^2.0.4"
+    "overrides": {
+        "@bug-catch/server": {
+            "geoip-lite": "^2.0.3"
+        }
     },
     "repository": {
         "type": "git",
         "url": "git+https://github.com/hmerritt/ambient-tv.git"
     },
     "author": "Harry Merritt",
-    "license": "Apache-2.0"
+    "license": "Apache-2.0",
+    "engines": {
+        "node": ">=24.0.0"
+    }
 }

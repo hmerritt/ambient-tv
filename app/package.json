@@ -3,8 +3,8 @@
     "version": "1.8.18",
     "main": "index.js",
     "scripts": {
-        "start": "expo start --tunnel",
-        "android": "expo start --android --tunnel",
+        "start": "expo start --tunnel ngrok",
+        "android": "expo start --android --tunnel ngrok",
         "android:build": "expo export --platform android && yarn dlx eas-cli@latest build --platform android --profile production --local",
         "android:build:development": "expo export --platform android && yarn dlx eas-cli@latest build --platform android --profile development --local --clear-cache",
         "android:build:remote": "yarn dlx eas-cli@latest build --platform android --profile production",
@@ -20,50 +20,64 @@
         "update": "yarn upgrade-interactive"
     },
     "dependencies": {
-        "@expo/metro-runtime": "~57.0.10",
+        "@expo/metro-runtime": "~58.0.19",
         "@react-native-async-storage/async-storage": "2.2.0",
-        "@reduxjs/toolkit": "2.12.0",
-        "axios": "1.19.0",
+        "@reduxjs/toolkit": "2.17.0",
+        "axios": "1.23.0",
         "chance": "1.1.13",
-        "expo": "~57.0.13",
-        "expo-build-properties": "~57.0.11",
-        "expo-constants": "~57.0.11",
-        "expo-font": "~57.0.1",
-        "expo-keep-awake": "~57.0.1",
-        "expo-linear-gradient": "~57.0.1",
-        "expo-linking": "~57.0.6",
-        "expo-location": "~57.0.10",
-        "expo-navigation-bar": "~57.0.2",
-        "expo-router": "~57.0.13",
-        "expo-splash-screen": "~57.0.6",
-        "expo-status-bar": "~57.0.1",
-        "expo-video": "~57.0.2",
-        "moment": "2.30.1",
-        "react": "19.2.3",
-        "react-dom": "19.2.3",
-        "react-native": "npm:react-native-tvos@0.86-stable",
-        "react-native-gesture-handler": "~2.32.0",
-        "react-native-reanimated": "4.5.1",
+        "expo": "~58.1.5",
+        "expo-build-properties": "~58.0.12",
+        "expo-constants": "~58.0.16",
+        "expo-font": "~58.0.12",
+        "expo-keep-awake": "~58.0.4",
+        "expo-linear-gradient": "~58.0.4",
+        "expo-linking": "~58.0.18",
+        "expo-location": "~58.0.24",
+        "expo-navigation-bar": "~58.0.4",
+        "expo-router": "~58.1.2",
+        "expo-splash-screen": "~58.0.16",
+        "expo-status-bar": "~58.0.6",
+        "expo-video": "patch:expo-video@npm%3A58.0.14#~/.yarn/patches/expo-video-npm-58.0.14-71ece57b04.patch",
+        "moment": "2.31.0",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+        "react-native": "npm:react-native-tvos@0.88-stable",
+        "react-native-gesture-handler": "~3.3.0",
+        "react-native-reanimated": "4.7.1",
         "react-native-rss-parser": "1.5.1",
-        "react-native-safe-area-context": "~5.7.0",
-        "react-native-web": "~0.21.0",
-        "react-native-worklets": "0.10.1",
-        "react-redux": "9.3.0",
+        "react-native-safe-area-context": "~5.11.1",
+        "react-native-screens": "~4.31.0",
+        "react-native-web": "~0.21.4",
+        "react-native-worklets": "0.13.3",
+        "react-redux": "9.3.2",
         "redux": "5.0.1",
         "redux-logger": "3.0.6"
     },
     "devDependencies": {
-        "@babel/core": "7.29.7",
+        "@babel/core": "7.29.21",
         "@expo/ngrok": "4.1.3",
-        "@react-native/metro-config": "0.86.2",
-        "@trivago/prettier-plugin-sort-imports": "6.0.2",
-        "@types/node": "26.2.0",
-        "@types/react": "~19.2.2",
-        "expo-doctor": "1.20.2",
-        "prettier": "3.9.6",
+        "@react-native/metro-config": "0.88.2",
+        "@trivago/prettier-plugin-sort-imports": "7.0.0",
+        "@types/node": "26.6.12",
+        "@types/react": "~19.3.4",
+        "expo-doctor": "1.21.9",
+        "prettier": "3.10.3",
         "typescript": "~6.0.3"
     },
+    "resolutions": {
+        "@expo/fingerprint/minimatch": "11.0.22",
+        "@expo/ngrok/uuid": "14.0.3",
+        "react-native-rss-parser/xmldom": "npm:@xmldom/xmldom@^0.8.15",
+        "simple-plist/plist": "6.0.2"
+    },
     "expo": {
+        "autolinking": {
+            "android": {
+                "buildFromSource": [
+                    "expo-video"
+                ]
+            }
+        },
         "install": {
             "exclude": [
                 "react-native"
@@ -71,8 +85,8 @@
         }
     },
     "engines": {
-        "node": ">=22.13.0"
+        "node": "^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0"
     },
     "private": true,
-    "packageManager": "yarn@4.18.0"
+    "packageManager": "yarn@4.19.0"
 }

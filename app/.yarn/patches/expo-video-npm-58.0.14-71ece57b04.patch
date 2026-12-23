@@ -1,0 +1,34 @@
+diff --git a/android/src/main/java/expo/modules/video/VideoView.kt b/android/src/main/java/expo/modules/video/VideoView.kt
+index bc008063c5d8a0f703907c2bb6e69a9299070f80..a9d9cbdb71134811c94bee42dae3deec41bd88ae 100644
+--- a/android/src/main/java/expo/modules/video/VideoView.kt
++++ b/android/src/main/java/expo/modules/video/VideoView.kt
+@@ -78,8 +78,9 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
+     }
+ 
+   private var listeners = mutableListOf<WeakReference<VideoViewListener>>()
+-  private val currentActivity = appContext.throwingActivity
+-  private val decorView = currentActivity.window.decorView
++  // DreamService hosts embedded video without an Activity. Only fullscreen and PiP need one.
++  private val currentActivity by lazy { appContext.throwingActivity }
++  private val decorView = appContext.currentActivity?.window?.decorView
+   private val touchEventCoalescingKeyHelper = TouchEventCoalescingKeyHelper()
+   private var reactNativeEventDispatcher: EventDispatcher? = null
+   private var captioningChangeListener: CaptioningManager.CaptioningChangeListener? = null
+@@ -365,7 +366,7 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
+     SubtitleUtils.configureSubtitleView(playerView, context)
+ 
+     // Set up window focus change listener
+-    decorView.onFocusChangeListener = windowFocusChangeListener
++    decorView?.onFocusChangeListener = windowFocusChangeListener
+ 
+     pipParams = pipParams.copy(canEnter = true)
+   }
+@@ -389,7 +390,7 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
+     }
+ 
+     // Clean up window focus listener
+-    decorView.onFocusChangeListener = null
++    decorView?.onFocusChangeListener = null
+ 
+     pipParams = pipParams.copy(canEnter = false)
+   }

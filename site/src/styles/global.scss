@@ -1,3 +1,6 @@
+@use "sass:color";
+@use "mixins" as *;
+
 * {
 	box-sizing: border-box;
 }
@@ -20,13 +23,13 @@ body {
 	width: 10px;
 }
 ::-webkit-scrollbar-track {
-	background: darken(#ebf0f5, 10%);
+	background: color.adjust(#ebf0f5, $lightness: -10%);
 }
 ::-webkit-scrollbar-thumb {
-	background: lighten(#181818, 35%);
+	background: color.adjust(#181818, $lightness: 35%);
 }
 ::-webkit-scrollbar-thumb:hover {
-	background: lighten(#181818, 50%);
+	background: color.adjust(#181818, $lightness: 50%);
 }
 
 .app-wrapper {

@@ -5,7 +5,7 @@ const App = () => {
 		<>
 			<header className="app-wrapper">
 				<div className="container">
-					<div class="title">
+					<div className="title">
 						<img src={Logo} alt="logo" draggable="false" />
 						<h1>Ambient TV</h1>
 					</div>

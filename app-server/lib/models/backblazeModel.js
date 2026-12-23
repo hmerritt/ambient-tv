@@ -1,5 +1,4 @@
 const B2 = require("backblaze-b2");
-require("dotenv").config();
 
 // Setup b2 object
 const b2 = new B2({

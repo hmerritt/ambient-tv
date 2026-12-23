@@ -1,6 +1,5 @@
 const path = require("path");
-const cron = require("cron");
-require("dotenv").config();
+const { CronJob } = require("cron");
 
 const backblaze = require("../models/backblazeModel");
 const Storage = require("./storageController");
@@ -24,18 +23,15 @@ async function populateAssetStore() {
 	assetStore.set(assetObjects);
 }
 
-async function startCronJob(cronStamp, callback) {
-	// cron stamps:
-	// -> 0 */12 * * * : every 12 hours
-	// -> 0 0 * * *    : at 00:00
-	const cronJob = new cron.CronJob(
-		cronStamp,
-		callback,
-		null,
-		true,
-		"Europe/London"
-	);
-	cronJob.start();
+function startAssetRefresh() {
+	return CronJob.from({
+		cronTime: "0 0 * * *",
+		timeZone: "Europe/London",
+		onTick: populateAssetStore,
+		runOnInit: true,
+		waitForCompletion: true,
+		start: true,
+	});
 }
 
 function formatAssetObject(b2File) {
@@ -70,5 +66,5 @@ module.exports = {
 	assets,
 	populateAssetStore,
 	formatAssetObject,
-	startCronJob,
+	startAssetRefresh,
 };

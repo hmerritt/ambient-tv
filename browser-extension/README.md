@@ -1,61 +1,10 @@
-# Ambient TV Browser Extension
+# Ambient TV browser extension
 
-## Build
+1. Enable Corepack and run `yarn install --immutable` from `app/`.
+2. In `browser-extension/`, copy `env.sample.js` to `env.js` and configure the feed.
+3. Run `node build.js` from this directory.
+4. Load the unpacked `build/` directory in Chromium, or select `build/manifest.json` as a temporary add-on in Firefox.
 
-### Using build script (recommended)
+The script temporarily replaces `app/env.js` for the web export and restores it when the export finishes or fails. Avoid running a separate app build at the same time.
 
-1. Install app dependencies
-
-```bash
-$ cd app
-$ yarn install
-```
-
-2. Create `env.js` from `env.sample.js` and fill in the desired values
-
-```
-export default {
-  ANIMATION_LONG: 1500,
-  ANIMATION_SHORT: 750,
-  APP_SERVER_URL: "",
-  FETCH_METHOD: "",
-  IMAGE_TIMER: 120, //  1 = 1s // 120 = 2m
-  OPENWEATHERMAP_KEY: "",
-  RSS_URL: "",
-  TITLE: "",
-};
-```
-
-2. Run build script
-
-```bash
-$ cd browser-extension
-$ node build.js
-```
-
-### Manual
-
-Steps 1 and 2 from above +
-
-1. Use `expo` to build app for the web
-
-```bash
-$ cd app
-$ expo build:web
-```
-
-2. Copy all build files (except the `manifest.json`) from `web-build` to `browser-extension`
-
-```
-app/
-    ...
-    web-build/
-        ...
-        copy everything (not manifest.json)
-
-browser-extension/
-    build/
-        place build files here
-```
-
-3. `Load unpacked` extension in Chrome or Firefox and you're good to go!
+The extension packages Expo Router's startup script as `hydrate.js` because Manifest V3 blocks inline JavaScript. Open a new tab and check that it shows the slideshow and clock without script policy errors.

@@ -5,10 +5,6 @@ const rssController = require("../controllers/rssController");
 
 const router = express.Router();
 
-// Fetch assets from b2
-assetsController.populateAssetStore();
-assetsController.startCronJob("0 0 * * *", assetsController.populateAssetStore);
-
 /*
  * Returns list of assets as JSON
  */

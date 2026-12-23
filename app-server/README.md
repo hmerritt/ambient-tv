@@ -7,6 +7,8 @@ Server to fetch available image files from a Backblaze bucket and parse file nam
 | Route         | Description                          |
 | ------------- | ------------------------------------ |
 | `/`           | Base root with info about the server |
+| `/assets`     | Returns images and videos as JSON    |
+| `/assets/rss` | Returns the same assets as RSS       |
 | `/images`     | Returns an array of images           |
 | `/images/rss` | Returns RSS feed of image items      |
 
@@ -34,12 +36,17 @@ The above file path will get parsed into an object similar to this
 
 ## Usage
 
+Use Node.js 24 or newer. The Docker image uses Node.js 24. The server refreshes the asset list at startup and at midnight in London.
+
 ```bash
-$ npm install
+$ npm ci
+$ npm test
 $ npm start
 ```
 
-The `.env` file is **_required_** to run.
+`npm test` uses sample Backblaze responses. Use `npm run start:watch` to restart the server when source files change.
+
+Copy `.env.sample` to `.env` and set the Backblaze values before starting the server.
 
 | Environment Variable | Description              |
 | -------------------- | ------------------------ |
@@ -54,9 +61,14 @@ app-server/.env
 B2_BUCKET=
 B2_KEY_ID=
 B2_KEY_APPLICATION=
+B2_ACCESS_LINK=
 ```
 
-<br>
+### Optional error reporting
+
+The server loads Bug Catch only when both `BUGCATCH_TOKEN` and `BUGCATCH_MONGO_URI` are configured. The GeoIP override keeps its lookup API while updating the IP address parser.
+
+`@bug-catch/server` 3.3.8 still requires the MongoDB 3.x driver. The [MongoDB SRV advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) affects that version. Leave reporting disabled if you do not need it. Updating the driver requires changes to Bug Catch's connection options and collection handling.
 
 ## License
 

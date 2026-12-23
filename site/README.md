@@ -1,70 +1,20 @@
-# Getting Started with Create React App
+# Ambient TV privacy site
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Use Node.js 24.15 or newer in the 24.x line. Run these commands from `site/` after enabling Corepack.
 
-## Available Scripts
+```sh
+yarn install --immutable
+yarn dev
+```
 
-In the project directory, you can run:
+Vite serves the site at [localhost:3000](http://localhost:3000). `yarn start` runs the same development server.
 
-### `npm start`
+## Check and deploy
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- Run `yarn test` for a single Vitest run, `yarn test:watch` while editing or `yarn test:coverage` for coverage.
+- Run `yarn build` and deploy the contents of `build/`. Set `PUBLIC_URL` to the base path when hosting under a subdirectory. Set `REACT_APP_VERSION` to label the build in the browser console.
+- Run `yarn preview` to check the production build. Load the page once, wait for `service-worker.js` to activate, then reload offline. Check that the privacy text, styles and logo still appear.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Dependency compatibility
 
-### `npm test`
-
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Vite 8 declares support for Sass 1.x. Keep Sass on the latest 1.x release until Vite supports Sass 2. The Workbox resolution updates the file matcher used to build the offline cache. Check the generated list of cached files when upgrading Workbox.
