@@ -1,6 +1,6 @@
 {
     "expo": {
-        "version": "1.8.18",
+        "version": "1.9.18",
         "name": "Ambient TV",
         "slug": "ambient-tv",
         "scheme": "ambient-tv",
@@ -9,7 +9,7 @@
         "ios": {
             "icon": "./assets/icon-no-alpha.png",
             "bundleIdentifier": "com.hmerritt.ambient.tv",
-            "buildNumber": "1.8.18",
+            "buildNumber": "1.9.18",
             "deploymentTarget": "16.4",
             "supportsTablet": true,
             "requireFullScreen": true,
