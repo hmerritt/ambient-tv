@@ -29,7 +29,7 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def nativeTask = tasks.register('compileRust'+variant.name.capitalize(), RustBuild) {
         inputs.property('cargoArguments',options)
         inputs.property('ndk',ndkRev)
-        inputs.files(fileTree(frameworkDir) { include 'src/**','Cargo.*','rust-toolchain.toml','android/link.rs' },
+        inputs.files(fileTree(frameworkDir) { include 'src/**','Cargo.*','rust-toolchain.toml','android/link.rs','build.rs' },
             fileTree(rootProject.projectDir.parentFile) {
                 include 'crates/**','src/**','Cargo.*','rust-toolchain.toml'
             })

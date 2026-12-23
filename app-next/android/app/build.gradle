@@ -3,6 +3,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.hmerritt.ambient.tv'
     compileSdk 37
+    buildFeatures { buildConfig true }
     ndkVersion '29.0.14206865'
 
     defaultConfig {
@@ -21,7 +22,7 @@ android {
 
         }
         benchmark {
-            applicationIdSuffix '.benchmark'
+            applicationIdSuffix (project.hasProperty("gpuBenchmark") ? '.gpucompare' : '.benchmark')
             signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources true

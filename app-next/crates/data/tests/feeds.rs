@@ -127,11 +127,38 @@ fn history_is_scoped_and_survives_restart() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 #[test]
+fn benchmark_order_ignores_history_and_respects_exclusions() {
+    let dir = std::env::temp_dir().join(format!("ambient-fixture-{}", rand::random::<u64>()));
+    let path = dir.to_str().unwrap();
+    let cfg = Config {
+        server: "https://fixture.invalid".into(),
+        fixed_order: true,
+        ..Default::default()
+    };
+    let items = [item("a.mp4"), item("b.jpg")];
+    let store = Store::new(cfg.clone(), path, path);
+    store.commit(&items, &items[0]);
+    let restarted = Store::new(cfg, path, path);
+    let pick = |current, excluded| restarted.select(&items, current, false, false, &excluded);
+    assert_eq!(pick(None, HashSet::new()), Some(items[0].clone()));
+    assert_eq!(
+        pick(Some(&items[0]), HashSet::new()),
+        Some(items[1].clone())
+    );
+    assert_eq!(
+        pick(None, HashSet::from([items[0].link.clone()])),
+        Some(items[1].clone())
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn icons_and_defaults() {
     assert_eq!(icon("04n"), "partly_cloudy");
     assert_eq!(icon("11d"), "thunderstorms");
     assert_eq!(icon("??"), "sunny_s_cloudy");
     let c: Config = serde_json::from_str(include_str!("../../../config/example.json")).unwrap();
+    assert!(!c.fixed_order);
     assert!(c.analytics.is_none());
     assert_eq!(c.interval, 120);
 }

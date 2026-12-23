@@ -25,6 +25,12 @@ public final class Clip {
 
     public Clip(int id, long token) {
         source = new RustSource(token);
+        // ID zero selects the native ImageReader destination created after open().
+        if (id == 0) {
+            texture = null;
+            surface = null;
+            return;
+        }
         texture = new SurfaceTexture(id);
         surface = new Surface(texture);
         texture.setOnFrameAvailableListener(t -> {
@@ -40,6 +46,7 @@ public final class Clip {
     }
 
     public void releaseTexture() {
+        if (texture == null) return;
         texture.setOnFrameAvailableListener(null);
         surface.release();
         texture.release();

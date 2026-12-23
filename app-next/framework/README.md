@@ -30,7 +30,7 @@ The sample builds all four ABIs by default. Append `-PrustAbis=x86_64` to the Gr
 
 All rectangles and text positions use physical pixels. Convert geometry with canvas.density and text sizes with canvas.text_scale. Text anchor (0,0) puts the upper left at the given position. Use (1,1) for the lower right. Text is rasterized by Android, then cached on the GPU. For assets, call canvas.icon(id, path) before canvas.image(id, rect, alpha). For local pictures, run Context.photo on a worker and pass the resulting bitmap to canvas.upload on the graphics thread. The bitmap is consumed. Pictures use a centered cover crop. Use canvas.fill with two alpha values for vertical gradients. The Draw trait also accepts recording targets for host tests.
 
-Keep integer image handles unique within a canvas. Use remove when a resource is no longer visible. Resources live only as long as the active window. The renderer owns all EGL calls, texture IDs and GL teardown.
+Keep integer image handles unique within a canvas. Use remove when a resource is no longer visible. Resources live only as long as the active window. The selected backend owns the graphics context, textures and teardown. A window change recreates these resources.
 
 ### Optional video
 
@@ -44,10 +44,25 @@ public dev.rustframe.media.Clip createVideo(int id, long token) {
 
 Provide an Arc implementing media::Source for compressed bytes. Return a known size if available. read_at returns Some(0) at EOF and None on failure. cancel must wake outstanding reads without waiting for them. Calls happen on extractor threads. The source must be safe under concurrent cancellation. The framework never chooses URLs or implements feed selection.
 
-Call canvas.play with a fresh handle, source and optional release barrier. After a wake, call video_status on each active handle. Draw the video only after Playing. Failed leaves fallback policy to the host. The built-in player loops the selected video track without audio. To save a picture while freeing a decoder, draw the video alone, call freeze, and pass the returned barrier to the next play. Draw overlays after freezing. remove stops the worker and invalidates callbacks. MediaExtractor writes compressed samples into buffers borrowed from NDK MediaCodec. SurfaceTexture is latched only on the EGL thread.
+Call canvas.play with a fresh handle, source and optional release barrier. After a wake, call video_status on each active handle. Draw the video only after Playing. Failed leaves fallback policy to the host. The built-in player loops the selected video track without audio. To save a picture while freeing a decoder, draw the video alone, call freeze, and pass the returned barrier to the next play. Draw overlays after freezing. remove stops the worker and invalidates callbacks. MediaExtractor writes compressed samples into buffers borrowed from NDK MediaCodec. On OpenGL ES, the EGL thread latches frames from SurfaceTexture. On Vulkan, an AImageReader delivers private hardware buffers for sampling.
 
-### Vulkan experiment
+### Choosing a renderer
 
-The optional `vulkan` feature exposes vulkan::adapters for driver and extension discovery. It does not switch the renderer. A successful probe alone cannot establish hardware-buffer import, synchronization correctness or presentation performance.
+OpenGL ES 2 is the default. To add Vulkan, forward the `vulkan` Cargo feature to `runtime-core/vulkan` as in starter/Cargo.toml. Gradle sets ANDROID_NDK_HOME so build.rs can use the NDK's glslc to compile both shaders. For a direct cargo-ndk build, set that variable to the NDK installation directory.
+
+Request Vulkan per window by overriding `public String renderer() { return "vulkan"; }` on your Host. The starter reads this option from the launch intent, so you can run the same tile and input handling on either backend.
+
+```powershell
+starter\android\gradlew.bat -p starter/android :app:assembleDebug -PrustFeatures=vulkan
+adb -s $serial install -r starter/android/app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial shell am start -S -W -n dev.example.tiles/.MainActivity --es renderer vulkan
+adb -s $serial logcat -d -s RustFrame:I | Select-String 'Renderer=' | Select-Object -Last 1
+```
+
+Check the actual selection in logcat. The runtime tries Vulkan 1.1 with an Android surface, FIFO swapchain and UNORM color target. A missing feature or failed device initialization selects OpenGL ES for that window. The `vulkan::adapters` probe only enumerates candidate devices. Each submitted frame retains its resources until its fence completes. A presentation semaphore belongs to its swapchain image.
+
+Enabling `media-codec` also requires Android hardware-buffer import, sampler YCbCr conversion, foreign queue ownership and importable sync FDs for the Vulkan path. API 26 entry points are resolved at runtime to preserve API 24 support. A private decoder image stays acquired while a submitted frame or a frozen image references it. A failed import during playback reports `Status::Failed` to the app. It does not switch a running scene between graphics APIs.
+
+The separate `frame-stats` feature buffers up to 1,536 timing samples per active interval and emits them on suspension. It is off by default. Each sample records elapsed milliseconds, draw and present wall time in microseconds, thread CPU microseconds and cumulative process CPU microseconds.
 
 The source is licensed under Apache 2.0. See LICENSE.

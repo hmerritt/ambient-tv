@@ -1,7 +1,70 @@
-//! Draw in physical pixels. Each Canvas and all of its GL resources belong to one window.
+//! Draw in physical pixels. Each Canvas and all of its GPU resources belong to one window.
 mod gl;
 use crate::{android::Context, crop, Rect};
-use gl::{Device, Texture};
+#[cfg(feature = "vulkan")]
+mod vk;
+enum Texture {
+    Gl(gl::Texture),
+    #[cfg(feature = "vulkan")]
+    Vulkan(std::rc::Rc<vk::Texture>),
+}
+impl Texture {
+    fn size(&self) -> [f32; 2] {
+        match self {
+            Self::Gl(t) => [t.w, t.h],
+            #[cfg(feature = "vulkan")]
+            Self::Vulkan(t) => t.extent,
+        }
+    }
+}
+enum Device {
+    Gl(gl::Device),
+    #[cfg(feature = "vulkan")]
+    Vulkan(Box<vk::Device>),
+}
+impl Device {
+    unsafe fn new(window: *mut ANativeWindow, _ctx: &Context) -> Option<Self> {
+        #[cfg(feature = "vulkan")]
+        if _ctx.string("renderer") == "vulkan" {
+            match vk::Device::new(window) {
+                Ok(d) => {
+                    crate::android::log("Renderer=vulkan");
+                    return Some(Self::Vulkan(Box::new(d)));
+                }
+                Err(err) => crate::android::log(&format!("Vulkan unavailable ({})", err.as_raw())),
+            }
+        }
+        let d = gl::Device::new(window.cast())?;
+        crate::android::log("Renderer=gles");
+        Some(Self::Gl(d))
+    }
+    unsafe fn pixels(&self, w: i32, h: i32, p: *const std::ffi::c_void) -> Option<Texture> {
+        match self {
+            Self::Gl(_) => gl::Texture::pixels(w, h, p).map(Texture::Gl),
+            #[cfg(feature = "vulkan")]
+            Self::Vulkan(d) => d.pixels(w, h, p).ok().map(Texture::Vulkan),
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn quad(
+        &self,
+        t: &Texture,
+        r: Rect,
+        uv: Rect,
+        rgb: u32,
+        top: f32,
+        bottom: f32,
+        screen: [f32; 2],
+    ) {
+        match (self, t) {
+            (Self::Gl(d), Texture::Gl(t)) => d.quad(t, r, uv, rgb, top, bottom, screen),
+            #[cfg(feature = "vulkan")]
+            (Self::Vulkan(d), Texture::Vulkan(t)) => d.quad(t, r, uv, rgb, top, bottom, screen),
+            #[cfg(feature = "vulkan")]
+            _ => unreachable!("texture belongs to another canvas"),
+        }
+    }
+}
 use jni::objects::{GlobalRef, JObject};
 use ndk_sys::*;
 use std::{collections::HashMap, ptr};
@@ -21,7 +84,7 @@ pub struct Canvas {
     // Drop the device last, after textures are released.
     device: Device,
 }
-fn upload(env: &mut jni::JNIEnv, bmp: &JObject) -> Option<Texture> {
+fn upload(device: &Device, env: &mut jni::JNIEnv, bmp: &JObject) -> Option<Texture> {
     if bmp.is_null() {
         return None;
     }
@@ -37,7 +100,7 @@ fn upload(env: &mut jni::JNIEnv, bmp: &JObject) -> Option<Texture> {
         if AndroidBitmap_lockPixels(env.get_raw(), bmp.as_raw(), &mut pixels) != 0 {
             return None;
         }
-        let texture = Texture::pixels(info.width as i32, info.height as i32, pixels);
+        let texture = device.pixels(info.width as i32, info.height as i32, pixels);
         AndroidBitmap_unlockPixels(env.get_raw(), bmp.as_raw());
         let _ = env.call_method(bmp, "recycle", "()V", &[]);
         texture
@@ -45,14 +108,14 @@ fn upload(env: &mut jni::JNIEnv, bmp: &JObject) -> Option<Texture> {
 }
 impl Canvas {
     pub(crate) unsafe fn new(window: *mut ANativeWindow, ctx: Context) -> Option<Self> {
-        let device = Device::new(window.cast())?;
+        let device = Device::new(window, &ctx)?;
         let mut c = Self {
             width: 0.,
             height: 0.,
             density: ctx.float("density"),
             text_scale: ctx.float("textScale"),
             ctx,
-            white: Texture::pixels(1, 1, [255u8; 4].as_ptr().cast())?,
+            white: device.pixels(1, 1, [255u8; 4].as_ptr().cast())?,
             labels: HashMap::new(),
             images: HashMap::new(),
             #[cfg(feature = "media-codec")]
@@ -73,12 +136,20 @@ impl Canvas {
         }
         self.width = w as f32;
         self.height = h as f32;
-        gl::glViewport(0, 0, w, h);
+        match &mut self.device {
+            Device::Gl(_) => gl::glViewport(0, 0, w, h),
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(d) => d.resize(w, h),
+        }
         true
     }
     pub(crate) fn reset(&mut self) {
         #[cfg(feature = "media-codec")]
         self.videos.clear();
+        #[cfg(feature = "vulkan")]
+        if let Device::Vulkan(d) = &mut self.device {
+            d.reset()
+        }
         self.images.clear();
         self.labels.clear();
     }
@@ -87,13 +158,33 @@ impl Canvas {
         if self.labels.len() > 32 {
             self.labels.retain(|_, (_, age)| self.frame - *age < 3);
         }
-        self.device.present()
+        match &mut self.device {
+            Device::Gl(d) => d.present(),
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(d) => unsafe {
+                match d.present() {
+                    Ok(true) => true,
+                    Ok(false) => {
+                        self.ctx.wake.redraw();
+                        true
+                    }
+                    Err(e) => {
+                        crate::android::log(&format!("Vulkan present failed ({})", e.as_raw()));
+                        false
+                    }
+                }
+            },
+        }
     }
     pub fn screen(&self) -> Rect {
         Rect(0., 0., self.width, self.height)
     }
     pub fn clear(&self, rgb: u32) {
-        gl::clear(rgb)
+        match &self.device {
+            Device::Gl(_) => gl::clear(rgb),
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(d) => d.clear(rgb),
+        }
     }
     pub fn fill(&self, r: Rect, color: u32, top: f32, bottom: f32) {
         self.device.quad(
@@ -107,7 +198,11 @@ impl Canvas {
         );
     }
     pub fn upload(&mut self, id: u64, bmp: GlobalRef) -> bool {
-        if let Some(tex) = self.ctx.with_env(|e| Ok(upload(e, bmp.as_obj()))).flatten() {
+        if let Some(tex) = self
+            .ctx
+            .with_env(|e| Ok(upload(&self.device, e, bmp.as_obj())))
+            .flatten()
+        {
             self.images.insert(id, tex);
             true
         } else {
@@ -130,7 +225,7 @@ impl Canvas {
                         &[(&asset).into()],
                     )?
                     .l()?;
-                Ok(upload(env, &bmp))
+                Ok(upload(&self.device, env, &bmp))
             })
             .flatten();
         if let Some(tex) = tex {
@@ -150,7 +245,7 @@ impl Canvas {
             self.device.quad(
                 t,
                 dest,
-                crop(t.w, t.h, dest),
+                crop(t.size()[0], t.size()[1], dest),
                 0xffffff,
                 alpha,
                 alpha,
@@ -193,7 +288,7 @@ impl Canvas {
                                 ],
                             )?
                             .l()?;
-                        Ok(upload(env, &bmp))
+                        Ok(upload(&self.device, env, &bmp))
                     })
                     .flatten();
                 let Some(tex) = tex else { return (0., 0.) };
@@ -202,15 +297,16 @@ impl Canvas {
         };
         entry.1 = self.frame;
         let t = &entry.0;
+        let [w, h] = t.size();
         let rect = Rect(
-            (pos.0 - anchor.0 * t.w).round(),
-            (pos.1 - anchor.1 * t.h).round(),
-            t.w,
-            t.h,
+            (pos.0 - anchor.0 * w).round(),
+            (pos.1 - anchor.1 * h).round(),
+            w,
+            h,
         );
         self.device
             .quad(t, rect, ALL, rgb, alpha, alpha, [self.width, self.height]);
-        (t.w, t.h)
+        (w, h)
     }
 }
 
@@ -222,29 +318,71 @@ impl Canvas {
         src: std::sync::Arc<dyn crate::media::Source>,
         after: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     ) -> bool {
-        if !self.device.video() {
-            return false;
-        }
-        let tex = unsafe { Texture::empty(gl::EXTERNAL, 1, 1) };
-        let Some(p) = crate::media::Player::start(self.ctx.clone(), tex.id, src, after) else {
+        let tex = match &self.device {
+            Device::Gl(d) if d.video() => Some(unsafe { gl::Texture::empty(gl::EXTERNAL, 1, 1) }),
+            Device::Gl(_) => return false,
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(_) => None,
+        };
+        let Some(p) = crate::media::Player::start(
+            self.ctx.clone(),
+            tex.as_ref().map_or(0, |t| t.id),
+            src,
+            after,
+        ) else {
             return false;
         };
         self.videos.insert(id, p);
-        self.images.insert(id, tex);
+        self.images.remove(&id);
+        if let Some(t) = tex {
+            self.images.insert(id, Texture::Gl(t));
+        }
         true
     }
     pub fn video_status(&mut self, id: u64) -> crate::media::Status {
-        match (self.videos.get_mut(&id), self.images.get_mut(&id)) {
-            (Some(p), Some(t)) => p.update(&mut t.transform, &mut t.w, &mut t.h),
-            _ => crate::media::Status::Failed,
+        use crate::media::Status;
+        let Some(p) = self.videos.get_mut(&id) else {
+            return Status::Failed;
+        };
+        match &self.device {
+            Device::Gl(_) => match self.images.get_mut(&id) {
+                Some(Texture::Gl(t)) => p.update(&mut t.transform, &mut t.w, &mut t.h),
+                _ => Status::Failed,
+            },
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(d) => match p.latest() {
+                Ok(Some(image)) => match unsafe { d.import(image) } {
+                    Ok(t) => {
+                        self.images.insert(id, Texture::Vulkan(t));
+                        Status::Playing
+                    }
+                    Err(e) => {
+                        crate::android::log(&format!("Vulkan import failed ({})", e.as_raw()));
+                        Status::Failed
+                    }
+                },
+                Ok(None) if self.images.contains_key(&id) => Status::Playing,
+                Ok(None) => Status::Waiting,
+                Err(()) => Status::Failed,
+            },
         }
     }
     /// Call immediately after drawing the video, before compositing any overlays.
     pub fn freeze(&mut self, id: u64) -> Option<std::sync::Arc<std::sync::atomic::AtomicBool>> {
-        let frame = unsafe { Texture::snapshot(self.width as i32, self.height as i32) }?;
-        let released = self.videos.remove(&id)?.released();
-        self.images.insert(id, frame);
-        Some(released)
+        if !self.images.contains_key(&id) {
+            return None;
+        }
+        match &self.device {
+            Device::Gl(_) => {
+                let frame =
+                    unsafe { gl::Texture::snapshot(self.width as i32, self.height as i32) }?;
+                self.images.insert(id, Texture::Gl(frame));
+            }
+            // The imported AImage remains leased even after the player stops.
+            #[cfg(feature = "vulkan")]
+            Device::Vulkan(_) => {}
+        }
+        Some(self.videos.remove(&id)?.released())
     }
 }
 

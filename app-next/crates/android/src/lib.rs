@@ -70,8 +70,7 @@ fn create(ctx: Context) -> Box<dyn App> {
     } else {
         "Session launcher"
     });
-    #[cfg(feature = "vulkan")]
-    probe_vulkan();
+
     store.cfg.event("pageview");
     Box::new(Ambient {
         ctx,
@@ -447,19 +446,4 @@ impl runtime_core::media::Source for Source {
     fn cancel(&self) {
         self.0.cancel()
     }
-}
-
-#[cfg(feature = "vulkan")]
-fn probe_vulkan() {
-    std::thread::spawn(|| match runtime_core::vulkan::adapters() {
-        Ok(list) => {
-            for a in list {
-                log(&format!(
-                    "Vulkan {} api={} driver={} graphics={} swapchain={} AHB={} syncFD={}",
-                    a.name, a.api, a.driver, a.graphics, a.swapchain, a.hardware_buffer, a.sync_fd
-                ))
-            }
-        }
-        Err(msg) => log(&msg),
-    });
 }

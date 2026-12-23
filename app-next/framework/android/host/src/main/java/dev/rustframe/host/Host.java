@@ -20,6 +20,8 @@ public class Host {
         return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
             1, context.getResources().getDisplayMetrics());
     }
+    /** Override to request Vulkan in a build with the vulkan feature. */
+    public String renderer() { return "gles"; }
     public String config() { return "{}"; }
     public String dataDir() { return context.getNoBackupFilesDir().getAbsolutePath(); }
     public String cacheDir() { return context.getCacheDir().getAbsolutePath(); }

@@ -19,7 +19,7 @@ mod tile {
             c.clear(0x111827);
             let w = c.width.min(c.height) * 0.49;
             let rect = Rect((c.width - w) * 0.5, (c.height - w) * 0.5, w, w);
-            let rgb = if self.count % 2 == 0 {
+            let rgb = if self.count.is_multiple_of(2) {
                 0x11665b
             } else {
                 0x99412d

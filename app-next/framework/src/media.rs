@@ -1,4 +1,4 @@
-//! Decoder output goes directly to a SurfaceTexture. No decoded pixels cross JNI.
+//! Decoder output goes directly to a SurfaceTexture or ImageReader. No decoded pixels cross JNI.
 use crate::android::{log, Context};
 use jni::{
     objects::{GlobalRef, JClass, JFloatArray},
@@ -17,6 +17,8 @@ use std::{
 };
 
 static NEXT: AtomicI64 = AtomicI64::new(1);
+#[cfg(feature = "vulkan")]
+pub(crate) mod reader;
 mod source;
 pub use source::Source;
 use source::SIGNALS;
@@ -24,6 +26,9 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 
 #[no_mangle]
 pub extern "system" fn Java_dev_rustframe_media_Clip_ready(_: JNIEnv, _: JClass, token: i64) {
+    notify(token);
+}
+fn notify(token: i64) {
     if let Some((w, _)) = SIGNALS
         .get()
         .and_then(|m| m.lock().ok()?.get(&token).cloned())
@@ -49,6 +54,8 @@ impl Drop for Decoder {
     }
 }
 struct Worker {
+    #[cfg(feature = "vulkan")]
+    reader: Option<(i64, std::sync::OnceLock<Arc<reader::Reader>>)>,
     ctx: Context,
     clip: GlobalRef,
     stop: AtomicBool,
@@ -66,7 +73,7 @@ impl Worker {
         if self.stop.load(Acquire) {
             return Some(());
         }
-        let (mime, w, h, rotation, csd, surface) = self.ctx.with_env(|e| {
+        let (mime, w, h, rotation, csd) = self.ctx.with_env(|e| {
             let s = e
                 .get_field(&self.clip, "mime", "Ljava/lang/String;")?
                 .l()?
@@ -79,16 +86,13 @@ impl Worker {
                     .l()?;
                 csd.push(e.convert_byte_array(jni::objects::JByteArray::from(b))?);
             }
-            let surface = e
-                .get_field(&self.clip, "surface", "Landroid/view/Surface;")?
-                .l()?;
+
             Ok((
                 mime,
                 e.get_field(&self.clip, "width", "I")?.i()?,
                 e.get_field(&self.clip, "height", "I")?.i()?,
                 e.get_field(&self.clip, "rotation", "I")?.i()?,
                 csd,
-                e.new_global_ref(surface)?,
             ))
         })?;
         let mime = CString::new(mime).ok()?;
@@ -98,12 +102,24 @@ impl Worker {
         }
         let _decoder = Decoder(codec);
         log(&format!("Decoders live={}", LIVE.fetch_add(1, SeqCst) + 1));
-        let win = self.ctx.with_env(|e| {
-            Ok(ANativeWindow_fromSurface(
-                e.get_raw(),
-                surface.as_obj().as_raw(),
-            ))
-        })?;
+        let window = || {
+            self.ctx.with_env(|e| {
+                let surface = e
+                    .get_field(&self.clip, "surface", "Landroid/view/Surface;")?
+                    .l()?;
+                Ok(ANativeWindow_fromSurface(e.get_raw(), surface.as_raw()))
+            })
+        };
+        #[cfg(feature = "vulkan")]
+        let win = if let Some((token, slot)) = &self.reader {
+            let (reader, win) = reader::Reader::create(w, h, rotation, *token)?;
+            slot.set(reader).ok()?;
+            win
+        } else {
+            window()?
+        };
+        #[cfg(not(feature = "vulkan"))]
+        let win = window()?;
         if win.is_null() {
             return None;
         }
@@ -115,6 +131,8 @@ impl Worker {
         AMediaFormat_setString(fmt, c"mime".as_ptr(), mime.as_ptr());
         AMediaFormat_setInt32(fmt, c"width".as_ptr(), w);
         AMediaFormat_setInt32(fmt, c"height".as_ptr(), h);
+        #[cfg(feature = "vulkan")]
+        let rotation = if self.reader.is_some() { 0 } else { rotation };
         AMediaFormat_setInt32(fmt, c"rotation-degrees".as_ptr(), rotation);
         for (key, bytes) in [c"csd-0", c"csd-1", c"csd-2"].iter().zip(&csd) {
             if !bytes.is_empty() {
@@ -244,6 +262,8 @@ impl Player {
             .ok()?
             .insert(token, (ctx.wake.clone(), src));
         let worker = Arc::new(Worker {
+            #[cfg(feature = "vulkan")]
+            reader: (tex == 0).then(|| (token, Default::default())),
             ctx,
             clip,
             stop: false.into(),
@@ -280,6 +300,17 @@ impl Player {
     }
     pub fn released(&self) -> Arc<AtomicBool> {
         self.worker.released.clone()
+    }
+    #[cfg(feature = "vulkan")]
+    pub(crate) fn latest(&self) -> Result<Option<reader::Image>, ()> {
+        if self.worker.failed.load(Acquire) {
+            return Err(());
+        }
+        let (_, slot) = self.worker.reader.as_ref().ok_or(())?;
+        match slot.get() {
+            Some(r) => r.latest(),
+            None => Ok(None),
+        }
     }
     pub(crate) fn update(
         &mut self,

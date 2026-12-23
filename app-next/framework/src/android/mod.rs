@@ -15,6 +15,8 @@ use std::{
     },
     time::Instant,
 };
+#[cfg(feature = "frame-stats")]
+mod stats;
 pub trait App {
     fn event(&mut self, event: Event, now: u64);
     fn draw(&mut self, canvas: &mut Canvas, now: u64) -> Wait;
@@ -157,6 +159,8 @@ impl Session {
                 };
                 let mut app = create(ctx.clone());
                 let start = Instant::now();
+                #[cfg(feature = "frame-stats")]
+                let mut measurements = stats::Stats::new();
                 let mut canvas: Option<Canvas> = None;
                 let mut queue: *mut AInputQueue = ptr::null_mut();
                 let (mut resumed, mut focused, mut active) = (dream, dream, false);
@@ -189,6 +193,8 @@ impl Session {
                                 if !queue.is_null() {
                                     AInputQueue_detachLooper(queue);
                                 }
+                                #[cfg(feature = "frame-stats")]
+                                measurements.flush();
                                 drop(canvas.take());
                                 log(&format!("Session ended, submitted {submitted} frames"));
                                 drop(ack);
@@ -204,7 +210,7 @@ impl Session {
                                 if !window.is_null() {
                                     canvas = Canvas::new(window, ctx.clone());
                                     if canvas.is_none() {
-                                        log("Failed to initialize EGL");
+                                        log("Failed to initialize graphics");
                                     }
                                 }
                             }
@@ -233,6 +239,8 @@ impl Session {
                             active = visible;
                             app.event(Event::Active(active), now);
                             if !active {
+                                #[cfg(feature = "frame-stats")]
+                                measurements.flush();
                                 if let Some(c) = &mut canvas {
                                     c.reset();
                                 }
@@ -254,9 +262,14 @@ impl Session {
                         if c.resize(window) {
                             app.event(Event::Resize, now);
                         }
+                        #[cfg(feature = "frame-stats")]
+                        let sample = measurements.begin();
                         wait = app.draw(c, now);
                         submitted += 1;
-                        if !c.present() {
+                        let ok = c.present();
+                        #[cfg(feature = "frame-stats")]
+                        measurements.end(now, sample);
+                        if !ok {
                             log("Surface lost");
                             app.event(Event::Active(false), now);
                             active = false;

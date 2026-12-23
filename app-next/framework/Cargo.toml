@@ -9,6 +9,7 @@ edition = "2021"
 
 [features]
 default = []
+frame-stats = []
 media-codec = ["ndk-sys/media"]
 vulkan = ["dep:ash"]
 

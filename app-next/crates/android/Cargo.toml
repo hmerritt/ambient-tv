@@ -9,6 +9,7 @@ crate-type = ["cdylib"]
 
 [features]
 vulkan = ["runtime-core/vulkan"]
+frame-stats = ["runtime-core/frame-stats"]
 
 [dependencies]
 scene = {path="../scene"}

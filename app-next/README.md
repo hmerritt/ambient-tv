@@ -2,7 +2,7 @@
 
 This is the standalone Android rewrite alongside the original app. It targets API 24 and later on TV, phone and tablet. The launcher extends NativeActivity. The system screensaver owns a separate noninteractive SurfaceView. Both load libambient_tv.so. There is no React Native, Expo, Metro, Hermes or ExoPlayer dependency.
 
-[Framework and starter guide](framework/README.md) · [Verification and measurements](TESTING.md)
+[Framework and starter guide](framework/README.md) · [Verification and measurements](TESTING.md) · [Vulkan vs OpenGL ES on POCO X7 Pro](VULKAN.md)
 
 ## Run locally
 
@@ -34,7 +34,7 @@ Local configuration is ignored by Git. Android packages embed its contents as an
 
 ## Design
 
-- [framework/](framework/) owns the NativeActivity callback table, thread and surface lifecycle, events, redraws and timers, EGL, direct OpenGL ES 2 rendering, text/image upload and optional NDK MediaCodec player. Video uses a Java MediaExtractor with a Rust-backed MediaDataSource. A small Java adapter handles SurfaceTexture callbacks on old Android releases. Decoded pictures never pass through a CPU RGBA conversion.
+- [framework/](framework/) owns the NativeActivity callback table, thread and surface lifecycle, events, redraws and timers, OpenGL ES 2 (default), optional direct Vulkan 1.1 rendering, text/image upload and the optional NDK MediaCodec player. Video uses a Java MediaExtractor with a Rust-backed MediaDataSource. OpenGL ES uses SurfaceTexture callbacks. Vulkan imports private decoder images via AHardwareBuffer. Decoded pictures never pass through a CPU RGBA conversion.
 - [crates/android/](crates/android/) owns the final cdylib and connects each surface to independent scene state. It cancels pending work on blur, checks completion IDs, and admits a new layer only after photo upload or first video frame. Media and weather work runs off the GL thread.
 - [crates/scene/](crates/scene/) owns the timeline, credit formatting, density-scaled layout and easing. A static photo sleeps until the next deadline, new input or explicit redraw. A playing video wakes the renderer when SurfaceTexture signals a frame.
 - [crates/data/](crates/data/) owns parsing, selection, persistence, weather, analytics and streaming. The metadata caches last 24 hours for the server and two hours for RSS. Failed refreshes retain the last valid feed. Weather readings last four hours and retry after five minutes. Photo and compressed video stores each have a 128 MiB disk budget. Video reads use 256 KiB pages. This is an on-demand cache, not an eight-second decoded-frame queue.

@@ -17,7 +17,25 @@ public final class AmbientHost extends Host {
     public Clip createVideo(int id, long token) {
         return new Clip(id, token);
     }
+    private String option(String name) {
+        if ("benchmark".equals(BuildConfig.BUILD_TYPE) && context instanceof Activity) {
+            return ((Activity)context).getIntent().getStringExtra(name);
+        }
+        return null;
+    }
+
+    @Override public String renderer() {
+        return "vulkan".equals(option("renderer")) ? "vulkan" : "gles";
+    }
+
     @Override public String config() {
+        String workload = option("workload");
+        if (workload != null && workload.matches("photo|video|fade|skip|freeze|dual")) {
+            return "{\"server\":\"http://127.0.0.1:8766/" + workload
+                + "\",\"title\":\"Ambient TV\",\"interval\":" + ("fade".equals(workload) || "dual".equals(workload) || "freeze".equals(workload) ? 5 : 120)
+                + ",\"fixed_order\":true,\"decoders\":"
+                + ("freeze".equals(workload) ? 1 : 2) + "}";
+        }
         try (InputStream stream = context.getAssets().open("config.json");
              Scanner scanner = new Scanner(stream, "UTF-8")) {
             return scanner.useDelimiter("\\A").next();

@@ -36,7 +36,7 @@ The unsigned four-ABI AAB was 13,235,084 bytes. All four native libraries had 16
 | Android 7.0 TV, API 24, x86, 4 KiB | Fixture video, installed release splits, system Settings screen saver Start now and live photo |
 | Google TV, API 36, x86_64, 2 GiB | Cold and warm dreams, remote and launcher, upgrade, offline and release splits with live photo |
 | Tablet, API 35, x86_64, 16 KiB | Fixture playback, dual decode, pause and resume, instrumentation, release splits and live dream |
-| POCO X7 Pro | arm64-v8a launcher, touch, video, focus release, Vulkan probe and paired measurement |
+| POCO X7 Pro | arm64-v8a launcher, touch, video, focus release, [paired Vulkan and OpenGL ES measurements](VULKAN.md) |
 
 On the disposable API 36 TV, a local debug-signed APK generated from the old AAB updated in place to the same-signature fixture candidate. Version code changed from 40 to 41. The selected component survived. The system started the new dream before the launcher, with video ready at 354 ms in that run. The final production-identity splits subsequently installed over the test candidate and displayed a live feed photo. History tests cover independent namespaces and new history across restarts. Repeating the upgrade with populated legacy history, offline installation and the real Play signing chain remains outstanding. No existing user database was modified.
 
@@ -73,4 +73,4 @@ The comparison requires both fixture builds installed as described above. Stop t
 
 ## Open qualification work
 
-The overnight run was started and its first samples verified. No eight-hour result is claimed. The optional Vulkan probe found graphics, swapchain, AHardwareBuffer and external semaphore FD extensions on the POCO. The tablet's emulator reported no Android hardware buffer extension. The probe does not render. A Vulkan backend with synchronized hardware-buffer import and an end-to-end comparison remains open. Keep OpenGL ES enabled. Weather with real permission grants, multiple font scales, codec exhaustion on a physical low-end TV, long-stream behavior, release signing and Play delivery also remain to be qualified.
+The overnight run was started and its first samples verified. No eight-hour result is claimed. The optional Vulkan renderer now runs the launcher and MediaCodec workloads on the POCO. See [Vulkan comparison](VULKAN.md) for the results and reproduction steps. OpenGL ES remains the default. The tablet emulator reported no Android hardware buffer extension. Weather with real permission grants, multiple font scales, codec exhaustion on a physical low-end TV, long-stream behavior, release signing and Play delivery also remain to be qualified.

@@ -181,7 +181,7 @@ pub fn clear(color: u32) {
         glClear(0x4000);
     }
 }
-fn rgb(c: u32) -> [f32; 3] {
+pub(super) fn rgb(c: u32) -> [f32; 3] {
     [16, 8, 0].map(|s| ((c >> s) & 255) as f32 / 255.)
 }
 impl Device {

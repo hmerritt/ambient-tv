@@ -54,6 +54,8 @@ pub struct Config {
     pub weather: Vec<String>,
     pub analytics: Option<Analytics>,
     pub decoders: u8,
+    /// Repeatable fixture playback across process restarts.
+    pub fixed_order: bool,
 }
 #[derive(Clone, Deserialize)]
 pub struct Analytics {
@@ -306,6 +308,11 @@ impl Store {
         photos_only: bool,
         excluded: &HashSet<String>,
     ) -> Option<Item> {
+        if self.cfg.fixed_order {
+            return History::default()
+                .choose(items, current, single, photos_only, excluded, 0)
+                .cloned();
+        }
         let _lock = HISTORY_LOCK.lock().ok()?;
         read::<History>(&self.history)
             .unwrap_or_default()
