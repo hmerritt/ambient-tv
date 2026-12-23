@@ -18,7 +18,7 @@
             }
         },
         "android": {
-            "versionCode": 38,
+            "versionCode": 39,
             "package": "com.hmerritt.ambient.tv",
             "permissions": [
                 "ACCESS_FINE_LOCATION",
