@@ -8,3 +8,14 @@
 The script temporarily replaces `app/env.js` for the web export and restores it when the export finishes or fails. Avoid running a separate app build at the same time.
 
 The extension packages Expo Router's startup script as `hydrate.js` because Manifest V3 blocks inline JavaScript. Open a new tab and check that it shows the slideshow and clock without script policy errors.
+
+## Chrome Web Store upload
+
+Zip the contents of `build/` so `manifest.json` is at the archive root. The build script omits Expo's sitemap and rewrites bundle paths because Chrome reserves names starting with `_`. The raw export in `app/dist/` still uses those names.
+
+From `browser-extension/` in PowerShell 7, use the manifest version for the ZIP filename.
+
+```powershell
+$version = (Get-Content -Raw build/manifest.json | ConvertFrom-Json).version
+Compress-Archive -Path build/* -DestinationPath "build-$version.zip"
+```
