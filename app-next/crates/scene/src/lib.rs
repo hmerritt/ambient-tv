@@ -39,7 +39,7 @@ pub struct Timeline {
     interval: u64,
     controls: u64,
     last_skip: Option<u64>,
-    retry: bool,
+    fading_title: bool,
 }
 impl Timeline {
     pub fn new(seconds: u64) -> Self {
@@ -57,7 +57,7 @@ impl Timeline {
             },
             controls: NEVER,
             last_skip: None,
-            retry: true,
+            fading_title: false,
         }
     }
     pub fn suspend(&mut self) {
@@ -65,6 +65,7 @@ impl Timeline {
         self.deadline = NEVER;
         // The host releases both backgrounds when it loses its surface.
         self.since = NEVER;
+        self.fading_title = false;
         self.finish = 0;
         self.rotate = 0;
     }
@@ -73,7 +74,9 @@ impl Timeline {
         self.deadline = now + TIMEOUT
     }
     pub fn show(&mut self, now: u64) {
-        if self.overlay == NEVER {
+        // The overlay starts once per session. Media can fade in again after a resume.
+        self.fading_title = self.overlay == NEVER;
+        if self.fading_title {
             self.overlay = now
         }
         self.duration = if self.since == NEVER {
@@ -83,7 +86,6 @@ impl Timeline {
         };
         self.since = now;
         self.finish = now + self.duration;
-        self.retry = false;
         self.later(now);
     }
     pub fn later(&mut self, now: u64) {
@@ -91,13 +93,10 @@ impl Timeline {
         self.rotate = now + self.interval
     }
     pub fn fail(&mut self, now: u64) {
-        if self.overlay == NEVER {
-            self.overlay = now
-        }
         self.later(now);
-        if self.retry {
+        if self.overlay == NEVER {
+            self.overlay = now;
             self.rotate = now + 5000;
-            self.retry = false
         }
     }
     pub fn press(&mut self, now: u64) -> bool {
@@ -194,15 +193,14 @@ pub struct Overlay<'a> {
     pub weather: Option<(&'a Weather, u64)>,
     pub credits: Option<&'a Credits>,
     pub title: &'a str,
-    pub fallback: bool,
 }
 impl Overlay<'_> {
     pub fn draw(&self, c: &mut impl runtime_core::Draw, t: &Timeline, now: u64) {
         let Rect(_, _, w, h) = self.screen;
         let (d, s) = (self.dp, self.sp);
         let white = 0xffffff;
-        let loading = t.since == NEVER;
-        if !self.fallback && (loading || (t.duration == INITIAL_FADE && now < t.finish)) {
+        let loading = t.overlay == NEVER;
+        if loading || (t.fading_title && now < t.finish) {
             c.text(
                 self.title,
                 15. * s,

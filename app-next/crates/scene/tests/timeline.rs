@@ -100,6 +100,54 @@ impl Draw for Recording {
         (100., s)
     }
 }
+fn tv_overlay<'a>() -> Overlay<'a> {
+    Overlay {
+        screen: Rect(0., 0., 1920., 1080.),
+        dp: 2.,
+        sp: 2.,
+        clock: "12:45",
+        weather: None,
+        credits: None,
+        title: "Ambient TV",
+    }
+}
+#[test]
+fn startup_title_stays_gone_across_reloads_and_resumes() {
+    let view = tv_overlay();
+    let has_title = |t: &Timeline, now| {
+        let mut rec = Recording::default();
+        view.draw(&mut rec, t, now);
+        rec.labels.iter().any(|(label, ..)| label == view.title)
+    };
+    let mut t = Timeline::new(120);
+    t.begin(0);
+    assert!(has_title(&t, 50));
+    t.show(100);
+    assert!(has_title(&t, 350));
+    assert!(!has_title(&t, 600));
+    t.suspend();
+    t.begin(700);
+    assert!(!has_title(&t, 710));
+    t.show(800);
+    assert_eq!(t.finish, 1300);
+    assert!(!has_title(&t, 1000));
+    t.fail(2000);
+    t.show(7000);
+    assert!(!has_title(&t, 7500));
+
+    let mut retry = Timeline::new(120);
+    retry.fail(100);
+    assert!(!has_title(&retry, 200));
+    retry.show(5100);
+    assert!(!has_title(&retry, 5200));
+
+    let mut skipped = Timeline::new(120);
+    skipped.show(0);
+    skipped.press(50);
+    assert!(skipped.press(200));
+    assert!(has_title(&skipped, 250));
+    assert!(!has_title(&skipped, 350));
+}
 #[test]
 fn tv_layout() {
     let mut t = Timeline::new(120);
@@ -109,16 +157,7 @@ fn tv_layout() {
         attribution: "a name".into(),
         ..Default::default()
     });
-    let mut view = Overlay {
-        screen: Rect(0., 0., 1920., 1080.),
-        dp: 2.,
-        sp: 2.,
-        clock: "12:45",
-        weather: None,
-        credits: None,
-        title: "Ambient TV",
-        fallback: false,
-    };
+    let mut view = tv_overlay();
     view.draw(&mut rec, &t, 0);
     assert_eq!(rec.labels[0], ("Ambient TV".into(), 30., (960., 540.)));
     t.show(10);

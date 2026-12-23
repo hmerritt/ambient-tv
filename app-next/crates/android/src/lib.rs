@@ -49,7 +49,6 @@ struct Ambient {
     work: Option<JoinHandle<()>>,
     forecast: Option<JoinHandle<()>>,
     single: bool,
-    fallback: bool,
     clock: String,
     minute: u64,
     weather: Option<Weather>,
@@ -89,7 +88,6 @@ fn create(ctx: Context) -> Box<dyn App> {
         work: None,
         forecast: None,
         single,
-        fallback: false,
         clock: String::new(),
         minute: 0,
         weather: None,
@@ -183,7 +181,6 @@ impl Ambient {
         if let Some(p) = self.pending.take() {
             c.remove(p.id)
         }
-        self.fallback = self.current.is_none();
         self.time.fail(now);
         log("Load failed, retaining last good scene");
     }
@@ -397,7 +394,7 @@ impl App for Ambient {
     }
     fn draw(&mut self, c: &mut Canvas, now: u64) -> Wait {
         self.update(c, now);
-        c.clear(if self.fallback { 0x10141b } else { 0xffffff });
+        c.clear(0xffffff);
         let screen = c.screen();
         if let Some(old) = &self.old {
             c.image(old.id, screen, 1.)
@@ -419,7 +416,6 @@ impl App for Ambient {
             weather: self.weather.as_ref().map(|w| (w, self.weather_at)),
             credits: self.current.as_ref().map(|l| &l.credits),
             title: &self.store.cfg.title,
-            fallback: self.fallback,
         };
         overlay.draw(c, &self.time, now);
         let next = self
