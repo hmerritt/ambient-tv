@@ -1,16 +1,15 @@
-FROM node:24-bookworm-slim
+FROM oven/bun:1.5.0-slim
 
-# Create app directory
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production
 
-# Bundle app source
 COPY index.js ./
-COPY /lib ./lib
+COPY lib ./lib
 
+USER bun
 ENV PORT=8000
 EXPOSE 8000
 
-CMD [ "node", "index.js" ]
+CMD ["bun", "index.js"]

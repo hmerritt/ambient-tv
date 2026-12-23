@@ -150,7 +150,8 @@ buck-out/
 dist/
 web-build/
 
-!env.js
+env.js
+env.plsdontdelete.js
 !src/env.js
 
 *.aab

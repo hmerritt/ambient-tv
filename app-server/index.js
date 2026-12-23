@@ -1,5 +1,3 @@
-require("dotenv").config({ quiet: true });
-
 const server = require("./lib/app");
 const { startAssetRefresh } = require("./lib/controllers/assetsController");
 

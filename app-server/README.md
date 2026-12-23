@@ -36,17 +36,17 @@ The above file path will get parsed into an object similar to this
 
 ## Usage
 
-Use Node.js 24 or newer. The Docker image uses Node.js 24. The server refreshes the asset list at startup and at midnight in London.
+Use [Bun](https://bun.sh/) 1.5.0 or newer. Copy `.env.sample` to `.env` and set the Backblaze credentials before starting the server. Bun loads `.env` automatically.
 
 ```bash
-$ npm ci
-$ npm test
-$ npm start
+bun install --frozen-lockfile
+bun test
+bun run start
 ```
 
-`npm test` uses sample Backblaze responses. Use `npm run start:watch` to restart the server when source files change.
+`bun test` uses sample Backblaze responses. Use `bun run start:watch` to restart the server when source files change.
 
-Copy `.env.sample` to `.env` and set the Backblaze values before starting the server.
+The server refreshes the asset list at startup and at midnight in London.
 
 | Environment Variable | Description              |
 | -------------------- | ------------------------ |
@@ -63,12 +63,6 @@ B2_KEY_ID=
 B2_KEY_APPLICATION=
 B2_ACCESS_LINK=
 ```
-
-### Optional error reporting
-
-The server loads Bug Catch only when both `BUGCATCH_TOKEN` and `BUGCATCH_MONGO_URI` are configured. The GeoIP override keeps its lookup API while updating the IP address parser.
-
-`@bug-catch/server` 3.3.8 still requires the MongoDB 3.x driver. The [MongoDB SRV advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) affects that version. Leave reporting disabled if you do not need it. Updating the driver requires changes to Bug Catch's connection options and collection handling.
 
 ## License
 
