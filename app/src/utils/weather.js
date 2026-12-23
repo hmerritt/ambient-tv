@@ -6,48 +6,42 @@ import env from "@/env";
 import * as storage from "./storage";
 import assets from "./assets";
 
-/**
- * Get weather
- *
- * @return {Object} weather object
- */
-export const getWeather = async ({ location, setWeather }) => {
-    // Get or create weather cache
-    let weatherCache = await storage.use("weather", {});
+const validWeather = (data) =>
+    Number.isFinite(data?.main?.temp) && data?.weather?.[0]?.icon;
 
-    // Fetch live weather if cache is expired
-    if (!weatherCache.data || moment().unix() >= weatherCache.expire) {
+export const getWeather = async ({ coords }, signal) => {
+    let cache = await storage.get("weather");
+    if (
+        !validWeather(cache?.data) ||
+        !Number.isFinite(cache.expire) ||
+        cache.expire <= moment().unix()
+    ) {
+        const primary = env.OPENWEATHERMAP_KEY || env.OPENWEATHERMAP_KEY_ALT;
         const apiKey =
-            moment().minute() % 2
-                ? env.OPENWEATHERMAP_KEY
-                : env.OPENWEATHERMAP_KEY_ALT || env.OPENWEATHERMAP_KEY;
-
-        // Fetch weather from api
-        const res = await axios.get(
-            `https://api.openweathermap.org/data/2.5/weather?lat=${location.coords.latitude}&lon=${location.coords.longitude}&units=metric&appid=${apiKey}`
+            moment().minute() % 2 ? primary : env.OPENWEATHERMAP_KEY_ALT || primary;
+        const { data } = await axios.get(
+            "https://api.openweathermap.org/data/2.5/weather",
+            {
+                params: {
+                    lat: coords.latitude,
+                    lon: coords.longitude,
+                    units: "metric",
+                    appid: apiKey
+                },
+                signal,
+                timeout: 15000
+            }
         );
-
-        // Add to storage cache
-        // Set expire for 3 hours
-        weatherCache.data = res.data;
-        weatherCache.expire = moment().add(4, "h").unix();
-        storage.set("weather", weatherCache);
+        if (!validWeather(data)) throw new Error("Invalid weather data");
+        cache = { data, expire: moment().add(4, "h").unix() };
+        await storage.set("weather", cache);
     }
 
-    // Set weather data
-    const weather = weatherCache.data;
-
-    // Push data to render
-    setWeather({
-        temp: weather.main.temp,
-        humidity: weather.main.humidity,
-        pressure: weather.main.pressure,
-        title: weather.weather[0].main,
-        description: weather.weather[0].description,
-        iconCode: weather.weather[0].icon,
-        icon: mapOpenweathermapIcon(weather.weather[0].icon),
-        iconUrl: `http://openweathermap.org/img/wn/${weather.weather[0].icon}@2x.png`
-    });
+    return {
+        temp: cache.data.main.temp,
+        icon: mapOpenweathermapIcon(cache.data.weather[0].icon),
+        expiresAt: cache.expire * 1000
+    };
 };
 
 /**

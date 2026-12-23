@@ -3,17 +3,13 @@ import { Animated, Image, Pressable, StyleSheet, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 
 import env from "@/env";
-import {
-    backgroundSkipped,
-    controlsToggle,
-    getNewBackground
-} from "@/state/actions/bgImageActions";
+import { controlsToggle, nextBackground } from "@/state/reducers/bgImageReducer";
 import { recordEvent } from "@/utils/analytics";
 import assets from "@/utils/assets";
 
 const Controls = () => {
     const dispatch = useDispatch();
-    const bgImageLoading = useSelector((state) => state.bgImage.loading);
+    const bgImageLoading = useSelector((state) => !state.bgImage.current);
     const showControls = useSelector((state) => state.bgImage.showControls);
 
     const overlayOpacityRef = useRef(null);
@@ -25,8 +21,7 @@ const Controls = () => {
     const handleNext = (e) => {
         if (bgImageLoading) return;
         if (!showControls) return dispatch(controlsToggle());
-        dispatch(backgroundSkipped());
-        dispatch(getNewBackground());
+        dispatch(nextBackground());
         recordEvent("image/skip");
         e.stopPropagation();
     };

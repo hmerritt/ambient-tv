@@ -1,22 +1,17 @@
 import * as Location from "expo-location";
+import { Platform } from "react-native";
 
-/**
- * Get current location
- *
- * @return {Object} location object
- */
-export const getLocation = async ({ setLocation, requestPermission = true }) => {
+export const getLocation = async (requestPermission) => {
     // Dreams cannot open an Activity to request permission, so only inspect existing access.
-    const { status } = requestPermission
+    const { granted } = requestPermission
         ? await Location.requestForegroundPermissionsAsync()
         : await Location.getForegroundPermissionsAsync();
 
-    // Return null if location access is denied
-    if (status !== "granted") {
-        return setLocation(null);
-    }
+    if (!granted) return null;
 
-    // Get current location
     const location = await Location.getLastKnownPositionAsync({});
-    setLocation(location);
+    if (location || !requestPermission || Platform.OS !== "web") return location;
+
+    // A fresh browser tab has no last known position.
+    return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest });
 };

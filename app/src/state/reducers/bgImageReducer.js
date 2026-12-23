@@ -1,96 +1,59 @@
-import env from "@/env";
+import { createSlice } from "@reduxjs/toolkit";
 
-import * as actionTypes from "../actions/bgImageActions";
-
-const initialState = {
-    loading: true,
-    showControls: false,
-    skipped: 0,
-    feed: {
-        method: env.FETCH_METHOD,
-        cache: {},
-        seen: {}
+const slideshow = createSlice({
+    name: "bgImage",
+    initialState: {
+        showControls: false,
+        attempt: 0,
+        loading: true,
+        pending: null,
+        current: null,
+        previous: null
     },
-    render: {
-        backgrounds: [],
-        nextBackgroundId: 0,
-        current: {
-            loading: true
+    reducers: {
+        controlsToggle(state, { payload }) {
+            state.showControls = payload ?? !state.showControls;
+        },
+        nextBackground(state) {
+            state.attempt++;
+            state.loading = true;
+            state.pending = null;
+        },
+        backgroundSelected(state, { payload: { attempt, background } }) {
+            if (attempt !== state.attempt || !state.loading) return;
+            if (background.src === state.current?.src) {
+                // A single-item feed can stay on screen without another fade.
+                state.loading = false;
+                return;
+            }
+            state.pending = { ...background, renderId: attempt };
+        },
+        backgroundFailed(state, { payload: attempt }) {
+            if (attempt !== state.attempt || !state.loading) return;
+            state.pending = null;
+            state.loading = false;
+        },
+        backgroundReady(state, { payload: attempt }) {
+            if (state.pending?.renderId !== attempt) return;
+            // Keep the old layer underneath the new one during the crossfade.
+            state.previous = state.current;
+            state.current = state.pending;
+            state.pending = null;
+            state.loading = false;
+        },
+        fadeFinished(state, { payload: attempt }) {
+            if (state.current?.renderId === attempt) state.previous = null;
         }
     }
-};
+});
 
-export default (state = initialState, action) => {
-    switch (action.type) {
-        case actionTypes.IMAGE_LOADING_START:
-            return {
-                ...state,
-                render: {
-                    ...state.render,
-                    current: {
-                        ...state.current,
-                        loading: true
-                    }
-                }
-            };
+export const {
+    controlsToggle,
+    nextBackground,
+    backgroundSelected,
+    backgroundFailed,
+    backgroundReady,
+    fadeFinished
+} = slideshow.actions;
 
-        case actionTypes.IMAGE_LOADING_END:
-            return {
-                ...state,
-                loading: false,
-                render: {
-                    ...state.render,
-                    current: {
-                        ...state.current,
-                        loading: false
-                    }
-                }
-            };
-
-        case actionTypes.PUSH_NEW_IMAGE:
-            const renderId = state.render.nextBackgroundId;
-
-            return {
-                ...state,
-                render: {
-                    ...state.render,
-                    backgrounds: [
-                        ...state.render.backgrounds.slice(-3),
-                        { ...action.payload, renderId }
-                    ],
-                    nextBackgroundId: renderId + 1,
-                    current: {
-                        ...state.current,
-                        loading: true
-                    }
-                }
-            };
-
-        case actionTypes.RECORD_SKIP_IMAGE:
-            return {
-                ...state,
-                skipped: state.skipped + 1
-            };
-
-        case actionTypes.CACHE_FEED_DATA:
-            return {
-                ...state,
-                feed: {
-                    ...state.feed,
-                    cache: {
-                        ...state.feed.cache,
-                        [action.payload.src]: action.payload.data
-                    }
-                }
-            };
-
-        case actionTypes.CONTROLS_TOGGLE:
-            return {
-                ...state,
-                showControls: action.payload ?? !state.showControls
-            };
-
-        default:
-            return state;
-    }
-};
+export default slideshow.reducer;

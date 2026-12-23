@@ -10,7 +10,7 @@ import Clock from "./Clock";
 import Weather from "./Weather";
 
 const Overlay = ({ requestLocationPermission = true }) => {
-    const bgImageLoading = useSelector((state) => state.bgImage.loading);
+    const bgImageLoading = useSelector((state) => !state.bgImage.current);
 
     // Starting overlay opacity -> 0
     const overlayOpacity = new Animated.Value(0);

@@ -1,66 +1,71 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import env from "@/env";
-import { useInterval } from "@/hooks/useInterval";
-import { getNewBackground } from "@/state/actions/bgImageActions";
+import {
+    backgroundFailed,
+    backgroundSelected,
+    nextBackground
+} from "@/state/reducers/bgImageReducer";
 import { recordEvent, recordSessionTimeSpent } from "@/utils/analytics";
+import { getNewBackground } from "@/utils/imageMethods";
 
 import BackgroundAsset from "./BackgroundAsset";
 
+const interval = (env.IMAGE_TIMER || 120) * 1000;
+const loadTimeout = 15000;
+
 const BGSlideshow = () => {
     const dispatch = useDispatch();
-
-    const backgrounds = useSelector((state) => state.bgImage.render.backgrounds);
-    const skipped = useSelector((state) => state.bgImage.skipped);
+    const { attempt, loading, pending, current, previous } = useSelector(
+        (state) => state.bgImage
+    );
     const backgroundsSeen = useRef(0);
 
-    const nextBackground = useCallback((first = false) => {
-        dispatch(getNewBackground());
-
-        if (!first) {
-            backgroundsSeen.current++;
-            recordEvent("image/view");
-
-            // Calculate the timeSpent using backgroundsSeen + IMAGE_TIMER
-            const timeSpentInSeconds = backgroundsSeen.current * env.IMAGE_TIMER;
-            recordSessionTimeSpent(timeSpentInSeconds);
+    useEffect(() => {
+        if (!loading) {
+            const retry = !current && attempt === 0;
+            const delay = retry ? 5000 : interval;
+            const timer = setTimeout(() => {
+                dispatch(nextBackground());
+                if (retry) return;
+                backgroundsSeen.current++;
+                recordEvent("image/view");
+                recordSessionTimeSpent(backgroundsSeen.current * (interval / 1000));
+            }, delay);
+            return () => clearTimeout(timer);
         }
-    }, []);
 
-    // New background every `IMAGE_TIMER` seconds
-    const { reset } = useInterval(
-        () => {
-            nextBackground();
-        },
-        (env.IMAGE_TIMER || 120) * 1000
-    );
+        // One deadline covers fetching the feed and displaying the first frame.
+        const controller = new AbortController();
+        const { signal } = controller;
+        const fail = () => dispatch(backgroundFailed(attempt));
+        const timer = setTimeout(fail, loadTimeout);
 
-    // Reset timer when skipped
-    useEffect(() => {
-        reset();
-    }, [skipped]);
+        getNewBackground(current?.src, signal)
+            .then((background) => {
+                if (signal.aborted) return;
+                dispatch(backgroundSelected({ attempt, background }));
+            })
+            .catch(() => {
+                if (!signal.aborted) fail();
+            });
 
-    // New background on load
-    useEffect(() => {
-        nextBackground(true);
-    }, []);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [attempt, loading, current, dispatch]);
 
     return (
         <>
-            {backgrounds.length > 0 &&
-                backgrounds.map((item, index) => {
-                    const current = index === backgrounds.length - 1;
-
-                    return (
-                        <BackgroundAsset
-                            key={item.renderId}
-                            src={item.src}
-                            color={item.color}
-                            current={current}
-                        />
-                    );
-                })}
+            {[previous, current, pending].filter(Boolean).map((item) => (
+                <BackgroundAsset
+                    key={item.renderId}
+                    background={item}
+                    current={item === current}
+                />
+            ))}
         </>
     );
 };

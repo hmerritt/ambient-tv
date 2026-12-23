@@ -52,6 +52,7 @@ bun run android:build:remote
 Run the local validation checks
 
 ```sh
+bun test
 bun run typecheck
 bun run format:check
 bun run doctor

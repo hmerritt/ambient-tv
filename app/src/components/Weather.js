@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Animated, Image, StyleSheet, Text } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, AppState, Image, StyleSheet, Text } from "react-native";
 
 import env from "@/env";
 import { getLocation } from "@/utils/location";
@@ -7,25 +7,50 @@ import { getWeather } from "@/utils/weather";
 
 const Weather = ({ requestLocationPermission = true }) => {
     const [weather, setWeather] = useState(null);
-    const [location, setLocation] = useState(null);
+    const opacity = useRef(new Animated.Value(0)).current;
 
-    // Get user location
     useEffect(() => {
-        getLocation({
-            setLocation: setLocation,
-            requestPermission: requestLocationPermission
+        if (!env.OPENWEATHERMAP_KEY && !env.OPENWEATHERMAP_KEY_ALT) return;
+
+        const controller = new AbortController();
+        const { signal } = controller;
+        let timer;
+        let refreshing = false;
+        let expiresAt = 0;
+        const location = getLocation(requestLocationPermission).catch(() => null);
+
+        const refresh = async () => {
+            if (refreshing || signal.aborted) return;
+            refreshing = true;
+            clearTimeout(timer);
+            try {
+                const position = await location;
+                if (!position || signal.aborted) return;
+                const result = await getWeather(position, signal);
+                if (signal.aborted) return;
+                setWeather(result);
+                expiresAt = result.expiresAt;
+            } catch {
+                // Keep the last reading during an outage and try again in five minutes.
+                expiresAt = Date.now() + 5 * 60 * 1000;
+            } finally {
+                refreshing = false;
+            }
+            if (!signal.aborted) {
+                timer = setTimeout(refresh, Math.max(0, expiresAt - Date.now()));
+            }
+        };
+
+        refresh();
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active" && Date.now() >= expiresAt) refresh();
         });
-    }, []);
-
-    // Get weather
-    useEffect(() => {
-        if (location) {
-            getWeather({ location: location, setWeather: setWeather });
-        }
-    }, [location]);
-
-    // Starting opacity -> 0
-    const opacity = new Animated.Value(0);
+        return () => {
+            controller.abort();
+            clearTimeout(timer);
+            subscription?.remove();
+        };
+    }, [requestLocationPermission]);
 
     // Once icon has loaded
     // -> animate opacity from 0 -> 1

@@ -1,22 +1,31 @@
 import moment from "moment";
-import React, { useState } from "react";
-import { StyleSheet, Text } from "react-native";
-
-import { useInterval } from "@/hooks/useInterval";
+import React, { useEffect, useState } from "react";
+import { AppState, StyleSheet, Text } from "react-native";
 
 const Clock = () => {
-    const [clock, setClock] = useState(moment.now());
+    // Leave the static web export free of the build machine's time.
+    const [clock, setClock] = useState("");
 
-    // Increment clock
-    useInterval(() => {
-        setClock(moment.now());
-    }, 5000);
+    useEffect(() => {
+        let timer;
+        const sync = () => {
+            clearTimeout(timer);
+            const now = Date.now();
+            setClock(moment(now).format("HH:mm"));
+            timer = setTimeout(sync, 60000 - (now % 60000));
+        };
 
-    return (
-        <>
-            <Text style={styles.text}>{moment(clock).format("HH:mm")}</Text>
-        </>
-    );
+        sync();
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active") sync();
+        });
+        return () => {
+            clearTimeout(timer);
+            subscription?.remove();
+        };
+    }, []);
+
+    return <Text style={styles.text}>{clock}</Text>;
 };
 
 const styles = StyleSheet.create({

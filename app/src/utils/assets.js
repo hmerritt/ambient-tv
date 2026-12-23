@@ -28,6 +28,4 @@ export default {
     }
 };
 
-export const isVideo = (src) => {
-    return src.endsWith(".mp4");
-};
+export const isVideo = (src) => /\.mp4(?:[?#]|$)/i.test(src);

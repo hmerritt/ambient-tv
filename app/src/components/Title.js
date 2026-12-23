@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 import env from "@/env";
 
 const Title = () => {
-    const bgImageLoading = useSelector((state) => state.bgImage.loading);
+    const bgImageLoading = useSelector((state) => !state.bgImage.current);
 
     // Starting overlay opacity -> 1
     const overlayOpacity = new Animated.Value(1);

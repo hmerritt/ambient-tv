@@ -1,82 +1,40 @@
 import Chance from "chance";
 
-import * as storage from "./storage";
-import { fetchAppServer } from "./fetch/fetchAppServer";
-import { fetchRss } from "./fetch/fetchRss";
+import env from "@/env";
 
-// Init chance class
+import * as storage from "./storage";
+import { fetchFeed } from "./fetch/fetchFeed";
+
 const chance = new Chance();
 
-/**
- * Pick a random item from array
- *
- * @param  {Array}  array:  array of items
- * @return {Any}     item:  random item from array
- */
-export const random = async (array) => {
-    const item = chance.pickone(array.items);
-    return item;
-};
+export const getNewBackground = async (currentSrc, signal) => {
+    const rss = !["appserver", "appServer", "app-server"].includes(env.FETCH_METHOD);
+    const src = rss ? env.RSS_URL : env.APP_SERVER_URL + "/assets";
+    const items = await fetchFeed(src, rss, signal);
+    const linkOf = (item) => (rss ? item.links[0].url : item.link).trim();
 
-/**
- * Get a new image via an offical app-server
- *
- * @param  {String} src:  link to app-server
- * @return {Object}  {}:  image object
- */
-export const methodAppServer = async (src) => {
-    const images = await fetchAppServer(src);
+    // Exclude the current item from this draw only, even when starting a new round.
+    const alternatives = items.filter((item) => linkOf(item) !== currentSrc);
+    if (!alternatives.length) return { src: currentSrc };
 
-    // Filter already seen images
-    let seen = await storage.use(`seen--${src}`, {});
-    let filteredImages = images.filter((image) => !(image.link in seen));
-    if (filteredImages.length === 0) {
-        filteredImages = images;
-        seen = await storage.set(`seen--${src}`, {});
+    const key = `seen--${src}`;
+    let seen = (await storage.get(key)) || {};
+    let choices = alternatives.filter((item) => !seen[linkOf(item)]);
+    if (!choices.length) {
+        seen = {};
+        choices = alternatives;
     }
 
-    // Select a random image
-    const image = chance.pickone(filteredImages);
-    image.src = image.link;
-    image.method = "app-server";
+    const item = chance.pickone(choices);
+    const link = linkOf(item);
+    if (!signal.aborted) await storage.set(key, { ...seen, [link]: true });
 
-    // Add image to seen
-    storage.set(`seen--${src}`, { ...seen, [image.link]: true });
-
-    return image;
-};
-
-/**
- * Get a new image via an rss feed
- *
- * @param  {String} src:  link to RSS feed
- * @return {Object}  {}:  image object
- */
-export const methodRss = async (src) => {
-    const rss = await fetchRss(src);
-
-    // Filter already seen images
-    let seen = await storage.use(`seen--${src}`, {});
-    let filteredRss = rss.items.filter((item) => !(item.links[0]?.url in seen));
-    if (filteredRss.length === 0) {
-        filteredRss = rss.items;
-        seen = await storage.set(`seen--${src}`, {});
-    }
-
-    // Select a random item and find the image link
-    const item = chance.pickone(filteredRss);
-    const link = item.links[0]?.url || "";
-    const author = item?.authors[0]?.name || "";
-    const description = item?.description || "";
-
-    // Add image to seen
-    storage.set(`seen--${src}`, { ...seen, [link]: true });
-
+    if (!rss) return { ...item, src: link, method: "app-server" };
     return {
         src: link,
         method: "rss",
         category: "",
-        description: description,
-        attribution: author
+        description: item.description || "",
+        attribution: item.authors?.[0]?.name || ""
     };
 };

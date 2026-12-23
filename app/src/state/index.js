@@ -3,26 +3,18 @@ import { createLogger } from "redux-logger";
 
 import rootReducer from "./reducers";
 
-const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefaultMiddleware) => {
-        // Start with the default middleware (includes thunk)
-        let middleware = getDefaultMiddleware();
+export const createStore = () =>
+    configureStore({
+        reducer: rootReducer,
+        middleware: (getDefaultMiddleware) => {
+            // Start with the default middleware (includes thunk)
+            let middleware = getDefaultMiddleware();
 
-        // Add redux-logger in development
-        if (process.env.NODE_ENV === "development") {
-            middleware = middleware.concat(
-                createLogger({
-                    predicate: (getState, action) =>
-                        action.type !== "IMAGE_LOADING_START" &&
-                        action.type !== "IMAGE_LOADING_END",
-                    collapsed: true
-                })
-            );
+            // Add redux-logger in development
+            if (process.env.NODE_ENV === "development") {
+                middleware = middleware.concat(createLogger({ collapsed: true }));
+            }
+
+            return middleware;
         }
-
-        return middleware;
-    }
-});
-
-export default store;
+    });
