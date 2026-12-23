@@ -9,7 +9,6 @@ import assets from "@/utils/assets";
 
 const Controls = () => {
     const dispatch = useDispatch();
-    const bgImageLoading = useSelector((state) => !state.bgImage.current);
     const showControls = useSelector((state) => state.bgImage.showControls);
 
     const overlayOpacityRef = useRef(null);
@@ -19,7 +18,6 @@ const Controls = () => {
     const overlayOpacity = overlayOpacityRef.current;
 
     const handleNext = (e) => {
-        if (bgImageLoading) return;
         if (!showControls) return dispatch(controlsToggle());
         dispatch(nextBackground());
         recordEvent("image/skip");
@@ -27,18 +25,22 @@ const Controls = () => {
     };
 
     useEffect(() => {
-        Animated.timing(overlayOpacity, {
+        const animation = Animated.timing(overlayOpacity, {
             toValue: !!showControls ? 1 : 0,
             duration: env.ANIMATION_SHORT,
             useNativeDriver: true
-        }).start();
+        });
+        animation.start();
 
         // Automatically hide controls after a few seconds
-        const resetControls = setTimeout(() => {
-            dispatch(controlsToggle(false));
-        }, 8000);
+        const resetControls =
+            showControls &&
+            setTimeout(() => {
+                dispatch(controlsToggle(false));
+            }, 8000);
 
         return () => {
+            animation.stop();
             clearTimeout(resetControls);
         };
     }, [dispatch, overlayOpacity, showControls]);

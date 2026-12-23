@@ -5,26 +5,28 @@ import env from "@/env";
 import { getLocation } from "@/utils/location";
 import { getWeather } from "@/utils/weather";
 
-const Weather = ({ requestLocationPermission = true }) => {
+const Weather = ({ focused, requestLocationPermission = true }) => {
     const [weather, setWeather] = useState(null);
     const opacity = useRef(new Animated.Value(0)).current;
+    const location = useRef(null);
 
     useEffect(() => {
-        if (!env.OPENWEATHERMAP_KEY && !env.OPENWEATHERMAP_KEY_ALT) return;
+        if (!focused || (!env.OPENWEATHERMAP_KEY && !env.OPENWEATHERMAP_KEY_ALT)) return;
 
         const controller = new AbortController();
         const { signal } = controller;
         let timer;
         let refreshing = false;
         let expiresAt = 0;
-        const location = getLocation(requestLocationPermission).catch(() => null);
+        // The permission dialog itself blurs the launcher. Reuse its single result.
+        location.current ??= getLocation(requestLocationPermission).catch(() => null);
 
         const refresh = async () => {
             if (refreshing || signal.aborted) return;
             refreshing = true;
             clearTimeout(timer);
             try {
-                const position = await location;
+                const position = await location.current;
                 if (!position || signal.aborted) return;
                 const result = await getWeather(position, signal);
                 if (signal.aborted) return;
@@ -50,17 +52,18 @@ const Weather = ({ requestLocationPermission = true }) => {
             clearTimeout(timer);
             subscription?.remove();
         };
-    }, [requestLocationPermission]);
+    }, [focused, requestLocationPermission]);
 
-    // Once icon has loaded
-    // -> animate opacity from 0 -> 1
-    const onImageLoad = () => {
-        Animated.timing(opacity, {
+    useEffect(() => {
+        if (!weather || !focused) return;
+        const animation = Animated.timing(opacity, {
             toValue: 1,
             duration: env.ANIMATION_SHORT,
             useNativeDriver: true
-        }).start();
-    };
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [weather, focused, opacity]);
 
     return (
         <>
@@ -69,11 +72,7 @@ const Weather = ({ requestLocationPermission = true }) => {
                     <Text style={styles.text} textAnchor="middle">
                         {Math.round(weather.temp)}°
                     </Text>
-                    <Image
-                        source={weather.icon}
-                        style={[styles.image]}
-                        onLoad={onImageLoad}
-                    />
+                    <Image source={weather.icon} style={styles.image} />
                 </Animated.View>
             )}
         </>

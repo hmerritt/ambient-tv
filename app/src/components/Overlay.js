@@ -1,6 +1,5 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { useSelector } from "react-redux";
 
 import env from "@/env";
 
@@ -9,32 +8,31 @@ import BGGradient from "./BackgroundAsset/BGGradient";
 import Clock from "./Clock";
 import Weather from "./Weather";
 
-const Overlay = ({ requestLocationPermission = true }) => {
-    const bgImageLoading = useSelector((state) => !state.bgImage.current);
+const Overlay = ({ focused, requestLocationPermission = true }) => {
+    const opacity = useRef(new Animated.Value(0)).current;
 
-    // Starting overlay opacity -> 0
-    const overlayOpacity = new Animated.Value(0);
-
-    // Once bgImage has loaded
-    // -> animate opacity from 0 -> 1
-    if (!bgImageLoading) {
-        Animated.timing(overlayOpacity, {
+    useEffect(() => {
+        if (!focused) return;
+        const animation = Animated.timing(opacity, {
             toValue: 1,
             duration: env.ANIMATION_LONG,
             useNativeDriver: true
-        }).start();
-    }
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [focused, opacity]);
 
     return (
-        <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
+        <Animated.View style={[styles.overlay, { opacity }]}>
             <BGGradient />
             <View style={styles.bottomRight}>
-                <Weather requestLocationPermission={requestLocationPermission} />
-                <Clock />
+                <Weather
+                    focused={focused}
+                    requestLocationPermission={requestLocationPermission}
+                />
+                {focused && <Clock />}
             </View>
-            <View style={styles.bottomLeft}>
-                <BGAbout />
-            </View>
+            <View style={styles.bottomLeft}>{focused && <BGAbout />}</View>
         </Animated.View>
     );
 };

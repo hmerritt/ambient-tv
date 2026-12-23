@@ -106,6 +106,7 @@ class ${SERVICE_CLASS_NAME} : DreamService() {
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
 
+    if (reactSurface != null) return
     isInteractive = false
     isFullscreen = true
 
@@ -117,13 +118,23 @@ class ${SERVICE_CLASS_NAME} : DreamService() {
     surface.start()
   }
 
-  override fun onDetachedFromWindow() {
-    reactSurface?.stop()
+  private fun stopDreamSurface() {
+    val surface = reactSurface ?: return
     reactSurface = null
+    surface.stop()
 
-    reactHost.onHostPause()
-    reactHost.onHostDestroy()
+    // The launcher may already have resumed on this shared host. The activity-aware
+    // overload pauses and destroys only if the dream still owns the host (null).
+    reactHost.onHostDestroy(null)
+  }
 
+  override fun onDreamingStopped() {
+    stopDreamSurface()
+    super.onDreamingStopped()
+  }
+
+  override fun onDetachedFromWindow() {
+    stopDreamSurface()
     super.onDetachedFromWindow()
   }
 

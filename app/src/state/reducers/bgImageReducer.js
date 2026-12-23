@@ -1,10 +1,13 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+import { isVideo } from "@/utils/assets";
+
 const slideshow = createSlice({
     name: "bgImage",
     initialState: {
         showControls: false,
         focused: true,
+        photosOnly: false,
         attempt: 0,
         loading: true,
         pending: null,
@@ -16,11 +19,13 @@ const slideshow = createSlice({
             state.showControls = payload ?? !state.showControls;
         },
         slideshowFocusChanged(state, { payload: focused }) {
+            if (focused === state.focused) return;
             state.focused = focused;
             if (focused) return;
+            state.showControls = false;
             state.previous = null;
-            if (state.pending) {
-                // Ignore any late frame from the unmounted asset.
+            if (state.loading) {
+                // Invalidate both the in-flight feed and any unmounted media.
                 state.attempt++;
                 state.pending = null;
             }
@@ -32,7 +37,13 @@ const slideshow = createSlice({
             state.pending = null;
         },
         backgroundSelected(state, { payload: { attempt, background } }) {
-            if (!state.focused || attempt !== state.attempt || !state.loading) return;
+            if (
+                !state.focused ||
+                attempt !== state.attempt ||
+                !state.loading ||
+                state.previous
+            )
+                return;
             if (background.src === state.current?.src) {
                 // A single-item feed can stay on screen without another fade.
                 state.loading = false;
@@ -44,6 +55,34 @@ const slideshow = createSlice({
             if (!state.focused || attempt !== state.attempt || !state.loading) return;
             state.pending = null;
             state.loading = false;
+        },
+        videoFailed(state, { payload: { renderId, unavailable } }) {
+            if (!state.focused) return;
+            const current = state.current?.renderId === renderId;
+            if (!current && state.pending?.renderId !== renderId) return;
+
+            if (unavailable) {
+                // A player construction failure applies to this scene, not just one URL.
+                state.photosOnly = true;
+                if (isVideo(state.current?.src)) {
+                    state.current = isVideo(state.previous?.src) ? null : state.previous;
+                }
+                state.previous = null;
+                state.pending = null;
+                state.attempt++;
+                state.loading = !state.current;
+            } else if (current) {
+                // Errors after the first frame can arrive during the next load.
+                state.current = state.previous;
+                state.previous = null;
+                if (state.loading) {
+                    state.attempt++;
+                    state.pending = null;
+                }
+            } else {
+                state.pending = null;
+                state.loading = false;
+            }
         },
         backgroundReady(state, { payload: attempt }) {
             if (state.pending?.renderId !== attempt) return;
@@ -65,6 +104,7 @@ export const {
     nextBackground,
     backgroundSelected,
     backgroundFailed,
+    videoFailed,
     backgroundReady,
     fadeFinished
 } = slideshow.actions;

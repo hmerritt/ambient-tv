@@ -17,6 +17,7 @@ const validItems = (data, rss) => {
 export const fetchFeed = async (src, rss, signal) => {
     const key = `data--${src}`;
     const cache = await storage.get(key);
+    if (signal.aborted) throw new Error("Feed request cancelled");
     if (moment().unix() < cache?.expire) {
         const items = validItems(cache.data, rss);
         if (items.length) return items;
@@ -26,6 +27,7 @@ export const fetchFeed = async (src, rss, signal) => {
         responseType: rss ? "text" : "json",
         signal
     });
+    if (signal.aborted) throw new Error("Feed request cancelled");
     const data = rss ? await rssParser.parse(response.data) : response.data;
     const items = validItems(data, rss);
     if (!items.length) throw new Error("No usable backgrounds in the feed");

@@ -1,5 +1,5 @@
-import { VideoView, setVideoCacheSizeAsync, useVideoPlayer } from "expo-video";
-import React, { useCallback, useEffect, useRef } from "react";
+import { VideoView, setVideoCacheSizeAsync } from "expo-video";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, Image, Platform, StyleSheet } from "react-native";
 import { useDispatch } from "react-redux";
 
@@ -7,35 +7,33 @@ import env from "@/env";
 import {
     backgroundFailed,
     backgroundReady,
-    fadeFinished
+    fadeFinished,
+    videoFailed
 } from "@/state/reducers/bgImageReducer";
 import { isVideo } from "@/utils/assets";
 
-// Android buffers multiple loops of short clips. Share a small cache across both scenes.
-const useCaching = Platform.OS === "android";
-if (useCaching) {
+import { openBackgroundVideo } from "./videoPlayback";
+
+if (Platform.OS === "android") {
     setVideoCacheSizeAsync(128 * 1024 * 1024).catch((error) =>
         console.warn("Could not set video cache size", error)
     );
 }
 
-const BackgroundVideo = ({ src, onReady, onError }) => {
-    const player = useVideoPlayer({ uri: src, useCaching }, (videoPlayer) => {
-        videoPlayer.loop = true;
-        videoPlayer.muted = true;
-    });
+const BackgroundVideo = ({ src, renderId, onReady }) => {
+    const dispatch = useDispatch();
+    const [player, setPlayer] = useState(null);
 
     useEffect(() => {
-        const handleStatus = ({ status, error }) => {
-            if (status === "error" || error) onError();
-            else if (status === "readyToPlay") player.play();
-        };
-        const subscription = player.addListener("statusChange", handleStatus);
-        // A cached video may already be ready when the listener attaches.
-        handleStatus({ status: player.status });
-        return () => subscription.remove();
-    }, [player, onError]);
+        const video = openBackgroundVideo(src, ({ unavailable }) =>
+            dispatch(videoFailed({ renderId, unavailable }))
+        );
+        if (!video) return;
+        setPlayer(video.player);
+        return video.close;
+    }, [dispatch, renderId, src]);
 
+    if (!player) return null;
     return (
         <VideoView
             player={player}
@@ -51,40 +49,47 @@ const BackgroundVideo = ({ src, onReady, onError }) => {
     );
 };
 
-const BackgroundAsset = ({ background, current }) => {
+const BackgroundAsset = ({ background, current, focused, finishingFade }) => {
     const { src, renderId } = background;
     const dispatch = useDispatch();
     const opacity = useRef(new Animated.Value(0)).current;
+    const faded = useRef(false);
 
     const onReady = () => dispatch(backgroundReady(renderId));
-    const onError = useCallback(() => {
-        dispatch(backgroundFailed(renderId));
-    }, [dispatch, renderId]);
 
     useEffect(() => {
-        if (!current) return;
+        if (!current || faded.current) return;
+        if (!focused) {
+            opacity.setValue(1);
+            faded.current = true;
+            return;
+        }
         const animation = Animated.timing(opacity, {
             toValue: 1,
-            duration: env.ANIMATION_LONG,
+            duration: finishingFade ? 150 : env.ANIMATION_LONG,
             useNativeDriver: true
         });
         animation.start(({ finished }) => {
-            if (finished) dispatch(fadeFinished(renderId));
+            if (!finished) return;
+            faded.current = true;
+            dispatch(fadeFinished(renderId));
         });
         return () => animation.stop();
-    }, [current, dispatch, opacity, renderId]);
+    }, [current, dispatch, finishingFade, focused, opacity, renderId]);
 
     return (
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
+        <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, { opacity }]}>
             {isVideo(src) ? (
-                <BackgroundVideo src={src} onReady={onReady} onError={onError} />
+                <BackgroundVideo src={src} renderId={renderId} onReady={onReady} />
             ) : (
                 <Image
                     source={{ uri: src }}
                     resizeMode="cover"
+                    resizeMethod="resize"
+                    fadeDuration={0}
                     style={styles.image}
                     onLoad={onReady}
-                    onError={onError}
+                    onError={() => dispatch(backgroundFailed(renderId))}
                 />
             )}
         </Animated.View>

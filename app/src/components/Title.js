@@ -1,27 +1,29 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet, Text } from "react-native";
 import { useSelector } from "react-redux";
 
 import env from "@/env";
 
 const Title = () => {
-    const bgImageLoading = useSelector((state) => !state.bgImage.current);
+    const loading = useSelector((state) => !state.bgImage.current);
+    const opacity = useRef(new Animated.Value(loading ? 1 : 0)).current;
 
-    // Starting overlay opacity -> 1
-    const overlayOpacity = new Animated.Value(1);
-
-    // Once bgImage has loaded
-    // -> animate opacity from 1 -> 0
-    if (!bgImageLoading) {
-        Animated.timing(overlayOpacity, {
+    useEffect(() => {
+        if (loading) {
+            opacity.setValue(1);
+            return;
+        }
+        const animation = Animated.timing(opacity, {
             toValue: 0,
             duration: env.ANIMATION_LONG / 2,
             useNativeDriver: true
-        }).start();
-    }
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [loading, opacity]);
 
     return (
-        <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
+        <Animated.View style={[styles.overlay, { opacity }]}>
             <Text style={styles.text}>{env.TITLE}</Text>
         </Animated.View>
     );
