@@ -1,0 +1,76 @@
+# Android verification report
+
+Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
+
+## POCO X7 Pro
+
+The physical device reported model 2412DPC0AG, API 37, Mali-G720 MC7, 2712 × 1220 in landscape and 520 dpi. Android reported thermal status 0 before and after. The phone stayed at its existing display settings. The comparison used the same synthetic 960 × 540 H.264 video at 24 fps, captions and clock, served through localhost. Both caches were warmed. Each iteration force-stopped only the test process, launched it from cold, then sampled after the fade. Order alternated across five pairs. See [raw samples](evidence/poco.json).
+
+| Measurement | Original median | Rust median | Original p95 | Rust p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Android am start TotalTime | 368 ms | 167 ms | 378 ms | 175 ms |
+| First captured frame with visible color bars | 2,390 ms | 2,031 ms | 2,422 ms | 2,062 ms |
+| Total process PSS | 190.2 MiB | 98.5 MiB | 192.2 MiB | 99.3 MiB |
+| SurfaceFlinger presentation interval | 33.25 ms | 25.06 ms | 49.89 ms | 49.80 ms |
+
+The observed reductions were 55% for Android launch time and 48% for PSS. The color threshold includes screenshot transfer and polling, so it is an upper bound on visible media time. It is separate from decoder readiness. Percentiles use nearest rank. Five launches give a weak estimate of the tail. Frame intervals pool 560 original and 573 native samples, mixing the initial animation and video cadence. They do not establish an FPS, power or input latency improvement. No external power measurement, fixed-refresh trace, warm-process series or physical TV comparison was completed.
+
+The reference build came from an isolated copy of the existing source with package suffix .reference, a separate label, the sample environment, server http://127.0.0.1:8765, app-server fetch mode and cleartext allowed for this fixture build. The release build used arm64-v8a and x86_64. No analytics or weather keys were enabled. The native benchmark variant used .benchmark and the benchmark profile, without the Vulkan probe. Neither temporary comparison package remains on the phone.
+
+## Visual and lifecycle checks
+
+- [Original still](evidence/old-photo.png) and [native still](evidence/new-photo.png) were captured on the same API 36 Google TV emulator at 1920 × 1080, density 320. The mean absolute differences in red, green and blue were 0.180, 0.164 and 0.160 levels out of 255. Differences over ten levels were confined to the bottom text region. The original and native dark clock both occupied pixel rows 920 through 985. Small text rasterization differences remain.
+- [Original clip](evidence/legacy-tv.png) and [native clip](evidence/fixed.png) show different instants. A producer-coordinate flip caught during comparison was corrected. The upper-left timecode and moving shapes confirm orientation. A unit test covers UV mapping with a nontrivial crop.
+- On the settled photo, two 129-line SurfaceFlinger latency samples taken 31 seconds apart had the same hash. No additional presentation appeared in that interval.
+- The system screensaver started without a launcher, decoded muted video and released its decoder after dismissal. Two separate 30-cycle runs passed on API 36. The second used the Rust range reader and disk cache. Each series contained ten cold starts, ten warm starts and ten launcher handoffs. The script compared moving pixels away from the overlay and checked zero live decoders after Home. These runs preceded final texture-coordinate, packaging and control refinements. The final bundle was smoke-tested separately.
+- A forced single-decoder playlist showed video, photo, video, repeated photo, then the remaining third video URL. In a two-clip feed the old frame was held while the decoder count went from one to zero to one. On the 16 KiB tablet a two-decoder transition went from one to two to one and then zero on Home.
+- Also exercised a 6144 × 4096 image, dismissal while the server stalled, touch and D-pad input, blurred and restored fullscreen focus, and HTTP 503 recovery with the clock visible. The recovered photo became ready 5.15 seconds after session start.
+- A clean external copy of framework built the starter in debug and release and passed lint and three Rust tests. Both Select and touch updated the tile. Its dependency tree omits Ambient TV, networking, MediaCodec and Vulkan.
+
+## Packaging and upgrade
+
+The unsigned four-ABI AAB was 13,235,084 bytes. All four native libraries had 16,384-byte minimum segment alignment. Export checks and required dynamic imports against the NDK 24 stubs passed. Bundletool 1.18.3 generated 36 test APKs, all of which passed zipalign. Only libambient_tv.so is packaged as native code. A separate symbol archive and R8 mapping are available in the local artifacts folder.
+
+| Device | Verified |
+| --- | --- |
+| Android 7.0 TV, API 24, x86, 4 KiB | Fixture video, installed release splits, system Settings screen saver Start now and live photo |
+| Google TV, API 36, x86_64, 2 GiB | Cold and warm dreams, remote and launcher, upgrade, offline and release splits with live photo |
+| Tablet, API 35, x86_64, 16 KiB | Fixture playback, dual decode, pause and resume, instrumentation, release splits and live dream |
+| POCO X7 Pro | arm64-v8a launcher, touch, video, focus release, Vulkan probe and paired measurement |
+
+On the disposable API 36 TV, a local debug-signed APK generated from the old AAB updated in place to the same-signature fixture candidate. Version code changed from 40 to 41. The selected component survived. The system started the new dream before the launcher, with video ready at 354 ms in that run. The final production-identity splits subsequently installed over the test candidate and displayed a live feed photo. History tests cover independent namespaces and new history across restarts. Repeating the upgrade with populated legacy history, offline installation and the real Play signing chain remains outstanding. No existing user database was modified.
+
+## Repeat the checks
+
+Use the [build instructions](README.md). The fixture tools use Python 3, Pillow, ffmpeg with libx264, and adb. Run from app-next. For bundle verification supply a local bundletool JAR, the Android SDK and NDK. Use an explicit device serial. The dream and endurance drivers target disposable emulators.
+
+```powershell
+cargo fmt --all --check
+cargo fmt --manifest-path framework/Cargo.toml --all --check
+cargo test --locked --workspace
+cargo test --locked --manifest-path framework/Cargo.toml -p runtime-core
+cargo clippy --locked --workspace --all-targets -- -D warnings
+$env:ANDROID_NDK_HOME = "$env:ANDROID_HOME\ndk\29.0.14206865"
+cargo ndk -P 24 -t x86_64 clippy --locked -p ambient-tv --features vulkan -- -D warnings
+android\gradlew.bat -p android :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug -PambientConfig=fixture
+adb -s $serial install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $serial shell am instrument -w com.hmerritt.ambient.tv.next.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+All 16 app Rust tests, three framework tests, and two bridge instrumentation tests passed. Formatting and Clippy passed. App lint reported no errors and six warnings covering version updates, landscape orientation and drawable density. Gradle also reported future incompatibilities with Gradle 10.
+
+Run `python tools/fixtures.py` in a separate terminal. Set `.work/fixtures/mode` to video, photo, mixed, clips, large, broken, slow or offline. The server also exposes /rss. Use a fresh test install for changed playlists because successful metadata is cached for 24 hours. Keep video mode for the following cycle check.
+
+```powershell
+adb -s $serial reverse tcp:8765 tcp:8765
+python tools/dream_cycles.py $serial --cycles 30
+android\gradlew.bat -p android :app:assembleBenchmark -PambientConfig=benchmark
+python tools/compare.py $serial --pairs 5 --tag video
+```
+
+The comparison requires both fixture builds installed as described above. Stop the standalone fixture server before `python tools/soak.py $serial --hours 8`. It runs its own loopback server, switches to 503 responses for two minutes every half hour and samples the app every 30 seconds. A warm cache may satisfy all reads during an outage. Use an empty test cache at startup. The optional `--shutdown-emulator` flag is only for a dedicated disposable instance. To stop early, create `.work/stop-soak`. The run writes `.work/soak.jsonl` and then `.work/soak-summary.json`. Inspect the trend after warm-up before drawing conclusions.
+
+## Open qualification work
+
+The overnight run was started and its first samples verified. No eight-hour result is claimed. The optional Vulkan probe found graphics, swapchain, AHardwareBuffer and external semaphore FD extensions on the POCO. The tablet's emulator reported no Android hardware buffer extension. The probe does not render. A Vulkan backend with synchronized hardware-buffer import and an end-to-end comparison remains open. Keep OpenGL ES enabled. Weather with real permission grants, multiple font scales, codec exhaustion on a physical low-end TV, long-stream behavior, release signing and Play delivery also remain to be qualified.

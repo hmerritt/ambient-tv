@@ -1,0 +1,44 @@
+// Each consuming app owns the final cdylib. The framework only supplies the build integration.
+def sdk = androidComponents.sdkComponents.sdkDirectory
+def ndkRev = android.ndkVersion
+def packageName = rustPackage
+def manifest = rustManifest
+def targets = (findProperty('rustAbis') ?: 'arm64-v8a,armeabi-v7a,x86,x86_64').tokenize(',')
+def extraFeatures = findProperty('rustFeatures') ?: ''
+abstract class RustBuild extends DefaultTask {
+    @OutputDirectory abstract DirectoryProperty getLibs()
+    @Inject abstract ExecOperations getRunner()
+    @Internal List argsList
+    @Internal File ndkPath
+    @Internal File working
+    @TaskAction void compile() {
+        // Remove stale ABIs when switching between local and full builds.
+        project.delete(libs.get().asFile)
+        runner.exec {
+            workingDir working
+            environment 'ANDROID_NDK_HOME', ndkPath.absolutePath
+            commandLine(['cargo','ndk','--platform','24','-o',libs.get().asFile.absolutePath] + argsList)
+        }
+    }
+}
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def release = variant.buildType != 'debug'
+    def options = targets.collectMany { ['-t',it] } +
+        ['--manifest-path',manifest.absolutePath,'build','--locked','-p',packageName] +
+        (release ? ['--release'] : []) + (extraFeatures ? ['--features',extraFeatures] : [])
+    def nativeTask = tasks.register('compileRust'+variant.name.capitalize(), RustBuild) {
+        inputs.property('cargoArguments',options)
+        inputs.property('ndk',ndkRev)
+        inputs.files(fileTree(frameworkDir) { include 'src/**','Cargo.*','rust-toolchain.toml','android/link.rs' },
+            fileTree(rootProject.projectDir.parentFile) {
+                include 'crates/**','src/**','Cargo.*','rust-toolchain.toml'
+            })
+        working = manifest.parentFile
+        argsList = options
+        ndkPath = new File(sdk.get().asFile, 'ndk/'+ndkRev)
+        libs.set(layout.buildDirectory.dir('generated/rust/'+variant.name))
+    }
+    variant.sources.jniLibs.addGeneratedSourceDirectory(nativeTask, { it.libs })
+}
+
+

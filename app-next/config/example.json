@@ -1,0 +1,8 @@
+{
+  "server": "",
+  "rss": "",
+  "title": "Ambient TV",
+  "interval": 120,
+  "weather": ["", ""],
+  "analytics": null
+}

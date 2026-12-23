@@ -1,0 +1,62 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.hmerritt.ambient.tv'
+    compileSdk 37
+    ndkVersion '29.0.14206865'
+
+    defaultConfig {
+        applicationId 'com.hmerritt.ambient.tv'
+        minSdk 24
+        targetSdk 36
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = (project.findProperty('versionCodeOverride') ?: '41').toInteger()
+        versionName '2.0.0'
+
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.next'
+
+        }
+        benchmark {
+            applicationIdSuffix '.benchmark'
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            matchingFallbacks = ['release']
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        release {
+            ndk { debugSymbolLevel 'SYMBOL_TABLE' }
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+    implementation project(':host')
+    implementation project(':media')
+}
+ext.rustManifest = file('../../crates/android/Cargo.toml')
+ext.rustPackage = 'ambient-tv'
+ext.frameworkDir = file('../../framework')
+apply from: new File(frameworkDir,'android/rust.gradle')
+
+def cfg = file("../../config/" + (project.findProperty('ambientConfig') ?: 'local') + ".json")
+def prepareConfig = tasks.register('prepareAmbientConfig', Sync) {
+    from(cfg.exists() ? cfg : file('../../config/example.json'))
+    rename { 'config.json' }
+    into layout.buildDirectory.dir("generated/ambient")
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ambient').get().asFile)
+preBuild.dependsOn prepareConfig
+

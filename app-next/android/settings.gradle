@@ -1,0 +1,6 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'ambient-tv'
+include ':app', ':host', ':media'
+project(':host').projectDir = file('../framework/android/host')
+project(':media').projectDir = file('../framework/android/media')

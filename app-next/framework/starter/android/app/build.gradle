@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dev.example.tiles'
+    compileSdk 37
+    ndkVersion '29.0.14206865'
+    defaultConfig {
+        applicationId 'dev.example.tiles'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        resValue 'string', 'app_name', 'Tiles'
+    }
+    buildFeatures { resValues true; buildConfig true }
+    buildTypes {
+        debug {
+            
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation project(':host')
+    
+}
+ext.rustManifest = file('../../Cargo.toml')
+ext.rustPackage = 'tile-example'
+ext.frameworkDir = file('../../..')
+apply from: new File(frameworkDir,'android/rust.gradle')

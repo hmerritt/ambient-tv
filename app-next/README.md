@@ -1,0 +1,54 @@
+# Ambient TV for Android
+
+This is the standalone Android rewrite alongside the original app. It targets API 24 and later on TV, phone and tablet. The launcher extends NativeActivity. The system screensaver owns a separate noninteractive SurfaceView. Both load libambient_tv.so. There is no React Native, Expo, Metro, Hermes or ExoPlayer dependency.
+
+[Framework and starter guide](framework/README.md) · [Verification and measurements](TESTING.md)
+
+## Run locally
+
+Use JDK 17, the Android SDK with platform and build tools 37, NDK 29.0.14206865, rustup and cargo-ndk. Set ANDROID_HOME and make adb available. The Gradle wrapper uses Gradle 9.6.0 and AGP 9.5.0. The toolchain files request Rust 1.94.0 for arm64-v8a, armeabi-v7a, x86 and x86_64. Run from this directory in PowerShell.
+
+```powershell
+cargo install cargo-ndk --version 4.1.2 --locked
+python tools/import_config.py
+android\gradlew.bat -p android :app:assembleDebug
+adb devices
+adb -s $serial install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial shell am start -W -n com.hmerritt.ambient.tv.next/com.hmerritt.ambient.tv.MainActivity
+```
+
+Set `$serial` to the intended adb serial first. For a faster emulator build append `-PrustAbis=x86_64` to the Gradle command. Debug installs as **Ambient TV Next** alongside the existing app. Select it under Android's screen saver settings to use it as a dream. The first tap or remote Select reveals the arrow. The second skips the visible background. Home stops rendering and releases active decoders.
+
+### Configuration
+
+The import step is optional and runs once. It reads literal settings from the existing local env.js without executing JavaScript, leaves analytics off and refuses to overwrite config/local.json. Alternatively copy config/example.json to config/local.json and fill in either `server` (base URL, automatically appends `/assets`) or `rss` (complete URL). The server takes precedence. With no feed the app shows a dark clock and retries. Use HTTPS for real feeds. The fixture server is restricted to loopback.
+
+| Key | Purpose |
+| --- | --- |
+| title, interval | Loading title and display interval in seconds. The default interval is 120. |
+| weather | Primary and alternate OpenWeather keys. Leave empty for a clock alone. The app uses a last-known position. Only the launcher requests access. |
+| analytics | Off by default. To opt in provide an object with endpoint and domain for Plausible. |
+| decoders | Set to 1 to force one decoder, otherwise allow overlapping playback and fall back on allocation failure. |
+
+Local configuration is ignored by Git. Android packages embed its contents as an asset. Never treat an API key in an APK as confidential. Use restricted client credentials or a server proxy before distribution. The optional `-PambientConfig=fixture` and `-PambientConfig=benchmark` profiles use only synthetic local media.
+
+## Design
+
+- [framework/](framework/) owns the NativeActivity callback table, thread and surface lifecycle, events, redraws and timers, EGL, direct OpenGL ES 2 rendering, text/image upload and optional NDK MediaCodec player. Video uses a Java MediaExtractor with a Rust-backed MediaDataSource. A small Java adapter handles SurfaceTexture callbacks on old Android releases. Decoded pictures never pass through a CPU RGBA conversion.
+- [crates/android/](crates/android/) owns the final cdylib and connects each surface to independent scene state. It cancels pending work on blur, checks completion IDs, and admits a new layer only after photo upload or first video frame. Media and weather work runs off the GL thread.
+- [crates/scene/](crates/scene/) owns the timeline, credit formatting, density-scaled layout and easing. A static photo sleeps until the next deadline, new input or explicit redraw. A playing video wakes the renderer when SurfaceTexture signals a frame.
+- [crates/data/](crates/data/) owns parsing, selection, persistence, weather, analytics and streaming. The metadata caches last 24 hours for the server and two hours for RSS. Failed refreshes retain the last valid feed. Weather readings last four hours and retry after five minutes. Photo and compressed video stores each have a 128 MiB disk budget. Video reads use 256 KiB pages. This is an on-demand cache, not an eight-second decoded-frame queue.
+- [android/](android/) owns Android identity, launcher, screensaver, permissions, assets and build variants. Original art and the Roboto Medium font are copied locally. Roboto is copyright 2011 Google Inc., licensed under Apache 2.0. See android/app/src/main/assets/LICENSE.
+
+The playlist prefers an unseen photograph after a video. In single-decoder mode, an already seen photo can bridge clips without clearing the set of played videos. When there are no photos, the renderer saves the current image before starting the replacement decoder. A one-item video loops in place. A cold failure switches to the clock and retries after five seconds, then at the configured interval.
+
+## Release rehearsal
+
+```powershell
+android\gradlew.bat -p android :app:bundleRelease
+python tools/verify_bundle.py --bundletool .work/bundletool.jar
+```
+
+Release uses com.hmerritt.ambient.tv with the existing MainActivity and AmbientDreamService identities. The local baseline is code 40. Code 41 and version 2.0.0 are provisional. Set `-PversionCodeOverride=<code>` after checking the highest Play code. The release AAB is unsigned in android/app/build/outputs/bundle/release/. Supply the correct upload signing key outside source control. Only an update signed with compatible app signing credentials can upgrade installed copies. Use disposable devices for local debug-signed upgrades.
+
+The new app ignores the old React Native database. History lives in new per-feed files under no_backup, with separate disposable caches. There is no data-clearing operation on upgrade. Android retains system settings and compatible permission grants. Keep the original source tree available for a corrective build. No publication is automated.

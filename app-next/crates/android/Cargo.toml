@@ -1,0 +1,18 @@
+[package]
+build = "../../framework/android/link.rs"
+name = "ambient-tv"
+version = "0.1.0"
+edition = "2021"
+[lib]
+name = "ambient_tv"
+crate-type = ["cdylib"]
+
+[features]
+vulkan = ["runtime-core/vulkan"]
+
+[dependencies]
+scene = {path="../scene"}
+data = {path="../data"}
+runtime-core = {path="../../framework",features=["media-codec"]}
+serde_json = "1"
+

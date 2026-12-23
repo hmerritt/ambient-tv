@@ -1,0 +1,14 @@
+.work/
+target/
+build/
+.gradle/
+.idea/
+local.properties
+config/local.json
+*.jks
+*.keystore
+*.aab
+*.apk
+__pycache__/
+
+evidence/

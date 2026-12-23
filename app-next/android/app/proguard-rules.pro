@@ -1,0 +1,3 @@
+-keep class * extends android.app.NativeActivity { *; }
+-keep class * extends android.service.dreams.DreamService { *; }
+-keep class com.hmerritt.ambient.tv.AmbientHost { *; }

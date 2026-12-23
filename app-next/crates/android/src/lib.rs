@@ -1,0 +1,465 @@
+#![cfg(target_os = "android")]
+use data::{runtime, Item, JoinHandle, Store, Weather};
+use runtime_core::{
+    android::{jni::objects::GlobalRef, log, App, Context},
+    media::Status,
+    render::Canvas,
+    Event, Wait,
+};
+use scene::{Credits, Overlay, Timeline, CHEVRON, NEVER, WEATHER};
+use std::{
+    collections::HashSet,
+    sync::mpsc::{self, Receiver, Sender},
+};
+
+enum ResultMsg {
+    Selected(u64, Vec<Item>, Option<Item>, Option<GlobalRef>),
+    Weather(u64, Option<Weather>),
+}
+struct Layer {
+    id: u64,
+    item: Item,
+    live: bool,
+    credits: Credits,
+}
+impl Layer {
+    fn new(id: u64, item: Item) -> Self {
+        Self {
+            id,
+            live: item.video(),
+            credits: Credits::from(&item),
+            item,
+        }
+    }
+}
+struct Ambient {
+    ctx: Context,
+    store: Store,
+    time: Timeline,
+    tx: Sender<ResultMsg>,
+    rx: Receiver<ResultMsg>,
+    epoch: u64,
+    next: u64,
+    items: Vec<Item>,
+    excluded: HashSet<String>,
+    old: Option<Layer>,
+    current: Option<Layer>,
+    pending: Option<Layer>,
+    resume: Option<Item>,
+    work: Option<JoinHandle<()>>,
+    forecast: Option<JoinHandle<()>>,
+    single: bool,
+    fallback: bool,
+    clock: String,
+    minute: u64,
+    weather: Option<Weather>,
+    weather_due: u64,
+    weather_at: u64,
+    started: u64,
+    usage: usize,
+    elapsed: u64,
+}
+fn create(ctx: Context) -> Box<dyn App> {
+    let cfg: data::Config = serde_json::from_str(&ctx.string("config")).unwrap_or_default();
+    let time = Timeline::new(cfg.interval);
+    let single = cfg.decoders == 1;
+    let store = Store::new(cfg, &ctx.string("cacheDir"), &ctx.string("dataDir"));
+    let (tx, rx) = mpsc::channel();
+    log(if ctx.dream {
+        "Session dream"
+    } else {
+        "Session launcher"
+    });
+    #[cfg(feature = "vulkan")]
+    probe_vulkan();
+    store.cfg.event("pageview");
+    Box::new(Ambient {
+        ctx,
+        store,
+        time,
+        tx,
+        rx,
+        epoch: 0,
+        next: 10,
+        items: Vec::new(),
+        excluded: HashSet::new(),
+        old: None,
+        current: None,
+        pending: None,
+        resume: None,
+        work: None,
+        forecast: None,
+        single,
+        fallback: false,
+        clock: String::new(),
+        minute: 0,
+        weather: None,
+        weather_due: 0,
+        weather_at: 0,
+        started: 0,
+        usage: 0,
+        elapsed: 0,
+    })
+}
+runtime_core::android_app!(create);
+
+impl Ambient {
+    fn cancel(&mut self) {
+        self.next += 1;
+        if let Some(job) = self.work.take() {
+            job.abort()
+        }
+    }
+    fn load(&mut self, c: &Canvas, now: u64, photos_only: bool) {
+        self.cancel();
+        let id = self.next;
+        let ctx = self.ctx.clone();
+        let store = self.store.clone();
+        let tx = self.tx.clone();
+        let current = self.current.as_ref().map(|l| l.item.clone());
+        let single = self.single;
+        let excluded = self.excluded.clone();
+        let resume = self.resume.take();
+        let (w, h) = (c.width as i32, c.height as i32);
+        self.time.begin(now);
+        self.work = Some(runtime().spawn(async move {
+            let items = store.feed().await.unwrap_or_default();
+            let item = resume
+                .or_else(|| store.select(&items, current.as_ref(), single, photos_only, &excluded));
+            let mut photo = None;
+            if let Some(i) = item.as_ref().filter(|i| !i.video()) {
+                if let Some(path) = store.photo(&i.link).await {
+                    let worker = ctx.clone();
+                    photo = runtime()
+                        .spawn_blocking(move || worker.photo(path.to_str()?, w, h))
+                        .await
+                        .ok()
+                        .flatten();
+                    if photo.is_none() {
+                        store.invalidate(&i.link)
+                    }
+                }
+            }
+            if tx.send(ResultMsg::Selected(id, items, item, photo)).is_ok() {
+                ctx.wake.redraw()
+            }
+        }));
+    }
+    fn update_weather(&mut self) {
+        self.weather_due = NEVER;
+        if !self.store.cfg.weather.iter().any(|k| !k.is_empty()) {
+            return;
+        }
+        let (ctx, store, tx, epoch) = (
+            self.ctx.clone(),
+            self.store.clone(),
+            self.tx.clone(),
+            self.epoch,
+        );
+        self.forecast = Some(runtime().spawn(async move {
+            let result = store.weather(&ctx.string("location")).await;
+            if tx.send(ResultMsg::Weather(epoch, result)).is_ok() {
+                ctx.wake.redraw()
+            }
+        }));
+    }
+    fn display(&mut self, layer: Layer, now: u64) {
+        let store = self.store.clone();
+        let items = self.items.clone();
+        let item = layer.item.clone();
+        runtime().spawn_blocking(move || store.commit(&items, &item));
+        self.store.cfg.event("image/view");
+        log(&format!(
+            "Ready {} id={} t={}ms",
+            if layer.live { "video" } else { "photo" },
+            layer.id,
+            now
+        ));
+        self.old = self.current.replace(layer);
+        self.time.show(now);
+        self.excluded.clear();
+    }
+    fn fail(&mut self, c: &mut Canvas, now: u64) {
+        self.cancel();
+        if let Some(p) = self.pending.take() {
+            c.remove(p.id)
+        }
+        self.fallback = self.current.is_none();
+        self.time.fail(now);
+        log("Load failed, retaining last good scene");
+    }
+    fn video_error(&mut self, c: &mut Canvas, now: u64, layer: Layer) {
+        c.remove(layer.id);
+        if self.current.as_ref().is_some_and(|l| l.live) && !self.single {
+            // The second codec may be unsupported despite driver capability reports.
+            self.single = true;
+            log("Retrying with one decoder");
+            self.load(c, now, false);
+        } else {
+            self.excluded.insert(layer.item.link);
+            if self
+                .items
+                .iter()
+                .any(|i| !i.video() && !self.excluded.contains(&i.link))
+            {
+                self.load(c, now, true)
+            } else {
+                self.fail(c, now)
+            }
+        }
+    }
+    fn selected(&mut self, c: &mut Canvas, now: u64, item: Option<Item>, bmp: Option<GlobalRef>) {
+        self.work = None;
+        let Some(item) = item else {
+            if self.current.is_some() && !self.items.is_empty() {
+                self.time.later(now)
+            } else {
+                self.fail(c, now)
+            }
+            return;
+        };
+        let layer = Layer::new(self.next, item);
+        if !layer.live {
+            if bmp.is_some_and(|b| c.upload(layer.id, b)) {
+                self.display(layer, now)
+            } else {
+                self.excluded.insert(layer.item.link.clone());
+                self.store.invalidate(&layer.item.link);
+                if self.excluded.len() < self.items.len() && self.excluded.len() < 4 {
+                    self.load(c, now, false)
+                } else {
+                    self.fail(c, now)
+                }
+            }
+            return;
+        }
+        let mut barrier = None;
+        if let Some(active) = self.current.as_mut().filter(|l| self.single && l.live) {
+            c.image(active.id, c.screen(), 1.);
+            barrier = c.freeze(active.id);
+            if barrier.is_none() {
+                self.fail(c, now);
+                return;
+            }
+            active.live = false;
+            log("Held last video frame");
+        }
+        if c.play(
+            layer.id,
+            std::sync::Arc::new(Source(self.store.stream(&layer.item.link))),
+            barrier,
+        ) {
+            self.pending = Some(layer)
+        } else {
+            self.video_error(c, now, layer)
+        }
+    }
+    fn update(&mut self, c: &mut Canvas, now: u64) {
+        if self.pending.as_ref().is_some_and(|p| p.id != self.next) {
+            if let Some(p) = self.pending.take() {
+                c.remove(p.id)
+            }
+        }
+        if now >= self.time.finish {
+            if let Some(old) = self.old.take() {
+                c.remove(old.id)
+            }
+        }
+        if let Some(l) = self.old.as_ref().filter(|l| l.live) {
+            c.video_status(l.id);
+        }
+        if let Some(l) = self.current.as_mut().filter(|l| l.live) {
+            if c.video_status(l.id) == Status::Failed {
+                c.image(l.id, c.screen(), 1.);
+                if let Some(old) = self.old.take() {
+                    c.remove(l.id);
+                    *l = old;
+                    self.time.finish = 0;
+                } else {
+                    if c.freeze(l.id).is_none() {
+                        c.remove(l.id)
+                    }
+                    l.live = false;
+                }
+                self.cancel();
+                self.time.deadline = NEVER;
+                if let Some(p) = self.pending.take() {
+                    c.remove(p.id)
+                }
+                self.time.rotate = now;
+            }
+        }
+        if now >= self.time.deadline {
+            if let Some(p) = self.pending.take() {
+                self.video_error(c, now, p)
+            } else {
+                self.fail(c, now)
+            }
+        }
+        if now >= self.time.rotate.max(self.time.finish) {
+            if let Some(p) = self.pending.take() {
+                c.remove(p.id)
+            }
+            self.excluded.clear();
+            self.load(c, now, false)
+        }
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                ResultMsg::Selected(id, items, item, bmp) if id == self.next => {
+                    self.items = items;
+                    self.selected(c, now, item, bmp);
+                }
+                ResultMsg::Weather(epoch, result) if epoch == self.epoch => {
+                    self.weather_due = now + 300_000;
+                    if let Some(w) = result {
+                        self.weather_due = now + w.expires.saturating_sub(data::millis()).max(1000);
+                        self.weather_at = now;
+                        c.remove(WEATHER);
+                        self.weather = Some(w)
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(p) = self.pending.take() {
+            match c.video_status(p.id) {
+                Status::Playing => self.display(p, now),
+                Status::Waiting => self.pending = Some(p),
+                Status::Failed => self.video_error(c, now, p),
+            }
+        }
+        if now >= self.minute {
+            self.clock = self.ctx.string("clock");
+            self.minute = now + 60000 - data::millis() % 60000;
+        }
+        if now >= self.weather_due {
+            self.update_weather()
+        }
+    }
+    fn analytics(&mut self, now: u64) -> u64 {
+        const USAGE: [(u64, &str); 7] = [
+            (600, "sessiontime/10m"),
+            (1800, "sessiontime/30m"),
+            (3600, "sessiontime/1h"),
+            (21600, "sessiontime/6h"),
+            (43200, "sessiontime/12h"),
+            (86400, "sessiontime/24h"),
+            (604800, "sessiontime/1w"),
+        ];
+        if self.store.cfg.analytics.is_none() {
+            return NEVER;
+        }
+        while let Some(&(s, name)) = USAGE.get(self.usage) {
+            let due = self.started + (s * 1000).saturating_sub(self.elapsed);
+            if now < due {
+                return due;
+            }
+            self.store.cfg.event(name);
+            self.usage += 1;
+        }
+        NEVER
+    }
+}
+impl App for Ambient {
+    fn event(&mut self, event: Event, now: u64) {
+        match event {
+            Event::Active(true) => {
+                self.started = now;
+                self.minute = 0;
+                self.weather_due = 0;
+            }
+            Event::Active(false) => {
+                self.elapsed += now - self.started;
+                self.epoch += 1;
+                self.cancel();
+                if let Some(job) = self.forecast.take() {
+                    job.abort()
+                }
+                if let Some(l) = self.current.take() {
+                    self.resume = Some(l.item)
+                }
+                self.old = None;
+                self.pending = None;
+                self.time.suspend();
+            }
+            Event::Select | Event::Tap { .. } if !self.ctx.dream && self.current.is_some() => {
+                if self.time.press(now) {
+                    self.cancel();
+                    self.time.deadline = NEVER;
+                    self.store.cfg.event("image/skip");
+                }
+            }
+            Event::LowMemory => {
+                self.single = true;
+                self.time.finish = 0;
+            }
+            _ => {}
+        }
+    }
+    fn draw(&mut self, c: &mut Canvas, now: u64) -> Wait {
+        self.update(c, now);
+        c.clear(if self.fallback { 0x10141b } else { 0xffffff });
+        let screen = c.screen();
+        if let Some(old) = &self.old {
+            c.image(old.id, screen, 1.)
+        }
+        if let Some(l) = &self.current {
+            c.image(l.id, screen, self.time.blend(now))
+        }
+        if self.time.arrow(now) > 0. {
+            c.icon(CHEVRON, "icons/chevron-right.png");
+        }
+        if let Some(w) = &self.weather {
+            c.icon(WEATHER, &format!("icons/{}.png", data::icon(&w.icon)));
+        }
+        let overlay = Overlay {
+            screen,
+            dp: c.density,
+            sp: c.text_scale,
+            clock: &self.clock,
+            weather: self.weather.as_ref().map(|w| (w, self.weather_at)),
+            credits: self.current.as_ref().map(|l| &l.credits),
+            title: &self.store.cfg.title,
+            fallback: self.fallback,
+        };
+        overlay.draw(c, &self.time, now);
+        let next = self
+            .analytics(now)
+            .min(self.time.next(now))
+            .min(self.minute)
+            .min(self.weather_due);
+        if next <= now || (self.weather.is_some() && now < self.weather_at + 1000) {
+            Wait::Frame
+        } else {
+            Wait::Until(next)
+        }
+    }
+}
+
+struct Source(data::Stream);
+impl runtime_core::media::Source for Source {
+    fn size(&self) -> Option<u64> {
+        self.0.size()
+    }
+    fn read_at(&self, pos: u64, buf: &mut [u8]) -> Option<usize> {
+        self.0.read_at(pos, buf)
+    }
+    fn cancel(&self) {
+        self.0.cancel()
+    }
+}
+
+#[cfg(feature = "vulkan")]
+fn probe_vulkan() {
+    std::thread::spawn(|| match runtime_core::vulkan::adapters() {
+        Ok(list) => {
+            for a in list {
+                log(&format!(
+                    "Vulkan {} api={} driver={} graphics={} swapchain={} AHB={} syncFD={}",
+                    a.name, a.api, a.driver, a.graphics, a.swapchain, a.hardware_buffer, a.sync_fd
+                ))
+            }
+        }
+        Err(msg) => log(&msg),
+    });
+}

@@ -1,0 +1,24 @@
+[workspace]
+members = ["starter"]
+resolver = "2"
+
+[package]
+name = "runtime-core"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+media-codec = ["ndk-sys/media"]
+vulkan = ["dep:ash"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-sys = { version="0.6", features=["bitmap"] }
+libc = "0.2"
+ash = { version = "0.38", optional = true, default-features = false, features = ["loaded", "std"] }
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+

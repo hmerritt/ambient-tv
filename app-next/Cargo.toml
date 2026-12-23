@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["crates/scene","crates/data","crates/android"]
+exclude = ["framework"]
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+debug = 1
+codegen-units = 1
+
