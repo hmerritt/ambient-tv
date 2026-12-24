@@ -19,6 +19,8 @@ public final class Clip {
     public final Surface surface;
     public final float[] matrix = new float[16];
     public int width, height, rotation;
+    public float frameRate;
+    public long durationUs;
     public String mime;
     public long pts;
     private static native void ready(long token);
@@ -62,6 +64,15 @@ public final class Clip {
             extractor.selectTrack(i);
             width = format.getInteger(MediaFormat.KEY_WIDTH);
             height = format.getInteger(MediaFormat.KEY_HEIGHT);
+            if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                try {
+                    frameRate = format.getInteger(MediaFormat.KEY_FRAME_RATE);
+                } catch (ClassCastException e) {
+                    frameRate = format.getFloat(MediaFormat.KEY_FRAME_RATE);
+                }
+            }
+            if (format.containsKey(MediaFormat.KEY_DURATION))
+                durationUs = format.getLong(MediaFormat.KEY_DURATION);
             if (format.containsKey(MediaFormat.KEY_ROTATION))
                 rotation = format.getInteger(MediaFormat.KEY_ROTATION);
             return;

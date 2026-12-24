@@ -46,6 +46,8 @@ Provide an Arc implementing media::Source for compressed bytes. Return a known s
 
 Call canvas.play with a fresh handle, source and optional release barrier. After a wake, call video_status on each active handle. Draw the video only after Playing. Failed leaves fallback policy to the host. The built-in player loops the selected video track without audio. To save a picture while freeing a decoder, draw the video alone, call freeze, and pass the returned barrier to the next play. Draw overlays after freezing. remove stops the worker and invalidates callbacks. MediaExtractor writes compressed samples into buffers borrowed from NDK MediaCodec. On OpenGL ES, the EGL thread latches frames from SurfaceTexture. On Vulkan, an AImageReader delivers private hardware buffers for sampling.
 
+The player uses each frame's presentation timestamp to preserve the source speed, including fractional and variable frame rates. The clock starts at the first successful surface handoff. When a stall leaves the decoder behind, the player skips late pictures and keeps future deadlines unchanged. The track duration determines the loop boundary when available. Enable `frame-stats` to log `VideoTiming` at the end of each loop and when the decoder stops. Compare `source_us` with `elapsed_us` between the first and last frame handed to the surface.
+
 ### Choosing a renderer
 
 OpenGL ES 2 is the default. To add Vulkan, forward the `vulkan` Cargo feature to `runtime-core/vulkan` as in starter/Cargo.toml. Gradle sets ANDROID_NDK_HOME so build.rs can use the NDK's glslc to compile both shaders. For a direct cargo-ndk build, set that variable to the NDK installation directory.

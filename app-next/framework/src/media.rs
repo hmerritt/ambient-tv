@@ -1,5 +1,6 @@
 //! Decoder output goes directly to a SurfaceTexture or ImageReader. No decoded pixels cross JNI.
 use crate::android::{log, Context};
+use crate::playback::{PlaybackClock, Presentation};
 use jni::{
     objects::{GlobalRef, JClass, JFloatArray},
     JNIEnv,
@@ -73,7 +74,7 @@ impl Worker {
         if self.stop.load(Acquire) {
             return Some(());
         }
-        let (mime, w, h, rotation, csd) = self.ctx.with_env(|e| {
+        let (mime, w, h, rotation, frame_rate, duration_us, csd) = self.ctx.with_env(|e| {
             let s = e
                 .get_field(&self.clip, "mime", "Ljava/lang/String;")?
                 .l()?
@@ -92,6 +93,8 @@ impl Worker {
                 e.get_field(&self.clip, "width", "I")?.i()?,
                 e.get_field(&self.clip, "height", "I")?.i()?,
                 e.get_field(&self.clip, "rotation", "I")?.i()?,
+                e.get_field(&self.clip, "frameRate", "F")?.f()?,
+                e.get_field(&self.clip, "durationUs", "J")?.j()?,
                 csd,
             ))
         })?;
@@ -131,6 +134,11 @@ impl Worker {
         AMediaFormat_setString(fmt, c"mime".as_ptr(), mime.as_ptr());
         AMediaFormat_setInt32(fmt, c"width".as_ptr(), w);
         AMediaFormat_setInt32(fmt, c"height".as_ptr(), h);
+        // The nominal rate is a resource hint. Only decoded PTS drives playback.
+        if frame_rate.is_finite() && frame_rate > 0.0 {
+            AMediaFormat_setFloat(fmt, c"frame-rate".as_ptr(), frame_rate);
+            AMediaFormat_setInt32(fmt, c"priority".as_ptr(), 0);
+        }
         #[cfg(feature = "vulkan")]
         let rotation = if self.reader.is_some() { 0 } else { rotation };
         AMediaFormat_setInt32(fmt, c"rotation-degrees".as_ptr(), rotation);
@@ -145,11 +153,12 @@ impl Worker {
         if cfg.0 != 0 || AMediaCodec_start(codec).0 != 0 {
             return None;
         }
-        let start = Instant::now();
-        let mut clock = crate::playback::PlaybackClock::default();
+        let mut first_release: Option<Instant> = None;
+        let mut clock = PlaybackClock::default();
+        #[cfg(feature = "frame-stats")]
+        let mut stats = VideoStats::default();
         let mut eof = false;
         let mut output = false;
-        let mut first_frame = true;
         let mut last_frame = Instant::now();
         while !self.stop.load(Acquire) {
             if last_frame.elapsed() > Duration::from_secs(15) {
@@ -200,20 +209,28 @@ impl Worker {
                 }
                 continue;
             }
-            let show = info.size > 0;
-            if show {
+            let mut show = false;
+            if info.size > 0 && info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG == 0 {
                 // Timestamp the first decoded picture before pacing or surface handoff.
                 // This marker must not reset on loop.
-                if first_frame && info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG == 0 {
+                if first_release.is_none() {
                     log("First decoded video frame");
-                    first_frame = false;
                 }
-                let deadline = clock.schedule(info.presentationTimeUs, start.elapsed())?;
-                while let Some(left) = deadline.checked_sub(start.elapsed()) {
-                    if self.stop.load(Acquire) {
-                        return Some(());
+                let elapsed = first_release
+                    .as_ref()
+                    .map_or(Duration::ZERO, Instant::elapsed);
+                if let Presentation::At(deadline) =
+                    clock.schedule(info.presentationTimeUs, elapsed)?
+                {
+                    while let Some(left) =
+                        first_release.and_then(|t| deadline.checked_sub(t.elapsed()))
+                    {
+                        if self.stop.load(Acquire) {
+                            return Some(());
+                        }
+                        thread::sleep(left.min(Duration::from_millis(12)));
                     }
-                    thread::sleep(left.min(Duration::from_millis(12)));
+                    show = true;
                 }
                 last_frame = Instant::now();
                 output = true;
@@ -221,19 +238,63 @@ impl Worker {
             if AMediaCodec_releaseOutputBuffer(codec, index as usize, show).0 != 0 {
                 return None;
             }
+            if show {
+                // The first handoff can block while Android initializes the surface.
+                first_release.get_or_insert_with(Instant::now);
+                #[cfg(feature = "frame-stats")]
+                stats.released(info.presentationTimeUs, Instant::now());
+            }
             if info.flags & 4 != 0 {
                 if !output || AMediaCodec_flush(codec).0 != 0 {
                     return None;
                 }
                 self.call("rewind")?;
                 eof = false;
-                clock.rewind();
+                clock.rewind(duration_us);
+                #[cfg(feature = "frame-stats")]
+                {
+                    stats = VideoStats::default();
+                }
                 output = false;
             }
         }
         Some(())
     }
 }
+
+// Compare source time with elapsed time at the codec's surface handoff.
+// Renderer submissions can include repeated frames during overlay animations.
+#[cfg(feature = "frame-stats")]
+#[derive(Default)]
+struct VideoStats {
+    first: Option<(i64, Instant)>,
+    source_us: i64,
+    elapsed: Duration,
+    frames: u64,
+}
+#[cfg(feature = "frame-stats")]
+impl VideoStats {
+    fn released(&mut self, pts: i64, now: Instant) {
+        let (first, time) = *self.first.get_or_insert((pts, now));
+        self.source_us = pts.saturating_sub(first);
+        self.elapsed = now - time;
+        self.frames += 1;
+    }
+}
+#[cfg(feature = "frame-stats")]
+impl Drop for VideoStats {
+    fn drop(&mut self) {
+        if self.frames > 0 {
+            log(&format!(
+                "VideoTiming frames={} source_us={} elapsed_us={}",
+                self.frames,
+                self.source_us,
+                self.elapsed.as_micros()
+            ));
+        }
+    }
+}
+
 pub struct Player {
     worker: Arc<Worker>,
     token: i64,
