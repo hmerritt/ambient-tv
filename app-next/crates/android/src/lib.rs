@@ -47,6 +47,7 @@ struct Ambient {
     pending: Option<Layer>,
     resume: Option<Item>,
     work: Option<JoinHandle<()>>,
+    prefetch: Option<JoinHandle<()>>,
     forecast: Option<JoinHandle<()>>,
     single: bool,
     clock: String,
@@ -86,6 +87,7 @@ fn create(ctx: Context) -> Box<dyn App> {
         pending: None,
         resume: None,
         work: None,
+        prefetch: None,
         forecast: None,
         single,
         clock: String::new(),
@@ -106,6 +108,9 @@ impl Ambient {
         if let Some(job) = self.work.take() {
             job.abort()
         }
+        if let Some(job) = self.prefetch.take() {
+            job.abort()
+        }
     }
     fn load(&mut self, c: &Canvas, now: u64, photos_only: bool) {
         self.cancel();
@@ -120,9 +125,9 @@ impl Ambient {
         let (w, h) = (c.width as i32, c.height as i32);
         self.time.begin(now);
         self.work = Some(runtime().spawn(async move {
-            let items = store.feed().await.unwrap_or_default();
-            let item = resume
-                .or_else(|| store.select(&items, current.as_ref(), single, photos_only, &excluded));
+            let (items, item) = store
+                .playback(resume, current.as_ref(), single, photos_only, &excluded)
+                .await;
             let mut photo = None;
             if let Some(i) = item.as_ref().filter(|i| !i.video()) {
                 if let Some(path) = store.photo(&i.link).await {
@@ -164,7 +169,23 @@ impl Ambient {
         let store = self.store.clone();
         let items = self.items.clone();
         let item = layer.item.clone();
-        runtime().spawn_blocking(move || store.commit(&items, &item));
+        let single = self.single;
+        // The view must survive a quick Home/skip even if prefetch is cancelled.
+        let committed = runtime().spawn_blocking(move || {
+            store.commit(&items, &item);
+            (store, item)
+        });
+        self.prefetch = Some(runtime().spawn(async move {
+            if let Ok((store, item)) = committed.await {
+                if let Some(next) = store.prefetch(&item, single).await {
+                    log(if next.video() {
+                        "Prefetched video"
+                    } else {
+                        "Prefetched photo"
+                    });
+                }
+            }
+        }));
         self.store.cfg.event("image/view");
         log(&format!(
             "Ready {} id={} t={}ms",

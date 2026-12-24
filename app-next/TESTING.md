@@ -2,6 +2,25 @@
 
 Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
 
+## Disk prefetch and cold launch
+
+On 24 December 2026, an API 24 x86 Android TV emulator ran five alternating pairs per media type. Both release-optimized benchmark builds used OpenGL ES, a two-item playlist and the same 500 ms fade. Each pair started from empty test storage. After the first item appeared and the candidate finished prefetching, the runner stopped the process and relaunched it with a 600 ms delay on every server response. The two URLs serve identical content under distinct cache keys.
+
+| Median time from launch | Before (5560d78) | With prefetch | Before p95 | With prefetch p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Photo ready | 782 ms | 207 ms | 820 ms | 226 ms |
+| Photo visible, upper bound | 1,141 ms | 578 ms | 1,187 ms | 641 ms |
+| Video ready | 1,477 ms | 278 ms | 1,512 ms | 284 ms |
+| Video visible, upper bound | 1,797 ms | 625 ms | 1,812 ms | 657 ms |
+
+Readiness runs from a device log marker before launch through photo upload or first video frame. The visible estimate includes screenshot polling, transfer and part of the fade. Five pairs give a weak estimate of p95. These results isolate network delays on an emulator. Physical TV and live feed timings may differ. [Raw samples and request ranges](benchmarks/android-tv-api24/prefetch.json) include request start times in milliseconds from the host launch call and byte offsets with an exclusive end.
+
+The candidate saved 22,521 bytes per photo and 5,202,123 bytes per 9,920,715-byte MP4 with its index at the end. Each prepared photo opened without a download. Each prepared video became ready before the delayed network could respond. Median process PSS went from 16,026 to 15,452 KiB for photos and 15,607 to 16,845 KiB for video. These are single readings per launch during playback, so they include the active player's buffer. With empty caches and no artificial delay, median readiness went from 206 to 213 ms for photos and 287 to 290 ms for video.
+
+Separate checks on the TV emulator covered rotation, rapid skips, Home and resume, an offline photo restart and a system screensaver launch from disk. With a 150 ms delay per response, the player handed off all 250 frames of a 25 fps clip during prefetch. The 9.960 seconds of source time took 9.962 seconds. Decoder count stayed at one until the single-decoder transition and returned to zero on Home. An API 35 tablet emulator prefetched photos with both unmetered Wi-Fi and mobile data as the active network. All media came from the loopback test server.
+
+To reproduce, use a disposable emulator. From a separate checkout of 5560d78, build and install `:app:assembleBenchmark -PrustAbis=x86 -PambientConfig=benchmark`. Build and install the current revision with the same flags plus `-PgpuBenchmark`. Run `python tools/prefetch_bench.py emulator-5592 --pairs 5` from this directory with your test serial. The script starts its own server, uses device port 8765 and clears only the two benchmark packages between trials. The Rust tests cover expired feeds, delayed refresh, interrupted transfers, stale results, eviction, unavailable ranges and the 5 MiB limit.
+
 ## Production video playback
 
 On 24 December 2026, the POCO X7 Pro ran the release-optimized OpenGL ES benchmark variant with `frame-stats`. A local one-item feed selected each production MP4. The phone streamed the original URL with a cold cache. Each run lasted about 12 seconds. The table uses the last five seconds of unique SurfaceFlinger presentation timestamps, after the overlay finished animating. It includes every gap in that window. A burst of presentations after a pause can raise the average rate even while motion looks jerky.
@@ -16,6 +35,14 @@ On 24 December 2026, the POCO X7 Pro ran the release-optimized OpenGL ES benchma
 The original 4K run also logged 34 MediaCodec render gaps of at least 100 ms. None appeared in the three updated runs. All three released the decoder on Home. These are single runs on one phone. Network conditions varied and the compositor can present the same video image more than once.
 
 An API 24 Android TV emulator also played a ten-second 960 × 540 H.264 clip at 25 fps and 8.3 Mbit/s. The loopback server delayed each range by 150 ms and the range at 4 MiB by 600 ms. From 4.6 to 27 seconds after video readiness, the app averaged 25.09 draws/s across two loop boundaries. The p95 draw interval was 54 ms and the maximum was 61 ms. This measures app draws on the emulator. Physical TV playback still needs verification.
+
+### Playback speed after a stall
+
+The follow-up clock change keeps the original presentation deadlines when frames arrive late. To check playback speed, enable `-PrustFeatures=frame-stats` in the benchmark build and inspect `VideoTiming` in the RustFrame logs after Home or a loop. Divide `source_us` by `elapsed_us` for playback speed. A value near 1 means video time advanced at real speed. Check the frame count separately because the decoder can skip outdated pictures to catch up.
+
+On the POCO, two production samples advanced 11.792 seconds in 11.795 seconds (1080p H.264 at 24 fps) and 9.720 seconds in 9.722 seconds (4K HEVC at 25 fps). A 59.94 fps synthetic sample handed off all 360 frames on the first pass. These checks preceded the final adjustment to start timing after the first surface handoff and allow a full frame interval for late pictures.
+
+On the final API 24 TV emulator run, delaying the 4 MiB range by 3.2 seconds forced the 25 fps stream to stall. The first and last pictures were 9.960 seconds apart in the file and 9.962 seconds apart at the decoder output. The decoder handed off 219 of 250 pictures on this pass and all 250 on the cached loop. The emulator's software decoder handed off 294, 328 and 329 of 360 pictures on three passes of the 59.94 fps clip. Each pass stayed within 14 ms of the corresponding source span. These checks measure handoff to the surface, which can precede display presentation.
 
 ## POCO X7 Pro
 

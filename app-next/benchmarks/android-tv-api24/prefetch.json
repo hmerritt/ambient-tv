@@ -1,0 +1,554 @@
+{
+  "delay_ms": 600,
+  "samples": [
+    {
+      "variant": "before",
+      "scenario": "photos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 206,
+      "ready_ms": 782,
+      "visible_upper_ms": 1141,
+      "pss_kib": 16005,
+      "requests": [
+        [
+          188,
+          "/still.jpg?b",
+          0,
+          22521
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "photos",
+      "prefetched_bytes": 22521,
+      "empty_cache_ready_ms": 197,
+      "ready_ms": 223,
+      "visible_upper_ms": 641,
+      "pss_kib": 15448,
+      "requests": []
+    },
+    {
+      "variant": "after",
+      "scenario": "photos",
+      "prefetched_bytes": 22521,
+      "empty_cache_ready_ms": 218,
+      "ready_ms": 207,
+      "visible_upper_ms": 578,
+      "pss_kib": 15393,
+      "requests": []
+    },
+    {
+      "variant": "before",
+      "scenario": "photos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 210,
+      "ready_ms": 781,
+      "visible_upper_ms": 1140,
+      "pss_kib": 16026,
+      "requests": [
+        [
+          187,
+          "/still.jpg?a",
+          0,
+          22521
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "photos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 215,
+      "ready_ms": 820,
+      "visible_upper_ms": 1187,
+      "pss_kib": 16006,
+      "requests": [
+        [
+          234,
+          "/still.jpg?b",
+          0,
+          22521
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "photos",
+      "prefetched_bytes": 22521,
+      "empty_cache_ready_ms": 213,
+      "ready_ms": 226,
+      "visible_upper_ms": 609,
+      "pss_kib": 15452,
+      "requests": []
+    },
+    {
+      "variant": "after",
+      "scenario": "photos",
+      "prefetched_bytes": 22521,
+      "empty_cache_ready_ms": 227,
+      "ready_ms": 204,
+      "visible_upper_ms": 578,
+      "pss_kib": 15486,
+      "requests": []
+    },
+    {
+      "variant": "before",
+      "scenario": "photos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 191,
+      "ready_ms": 789,
+      "visible_upper_ms": 1141,
+      "pss_kib": 16037,
+      "requests": [
+        [
+          203,
+          "/still.jpg?a",
+          0,
+          22521
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "photos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 194,
+      "ready_ms": 775,
+      "visible_upper_ms": 1125,
+      "pss_kib": 16065,
+      "requests": [
+        [
+          172,
+          "/still.jpg?a",
+          0,
+          22521
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "photos",
+      "prefetched_bytes": 22521,
+      "empty_cache_ready_ms": 202,
+      "ready_ms": 200,
+      "visible_upper_ms": 578,
+      "pss_kib": 15485,
+      "requests": []
+    },
+    {
+      "variant": "before",
+      "scenario": "videos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 307,
+      "ready_ms": 1473,
+      "visible_upper_ms": 1781,
+      "pss_kib": 16174,
+      "requests": [
+        [
+          219,
+          "/startup.mp4?b",
+          0,
+          1048576
+        ],
+        [
+          828,
+          "/startup.mp4?b",
+          1048576,
+          2097152
+        ],
+        [
+          828,
+          "/startup.mp4?b",
+          9699328,
+          9920715
+        ],
+        [
+          1438,
+          "/startup.mp4?b",
+          2097152,
+          3145728
+        ],
+        [
+          2422,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "videos",
+      "prefetched_bytes": 5202123,
+      "empty_cache_ready_ms": 288,
+      "ready_ms": 284,
+      "visible_upper_ms": 657,
+      "pss_kib": 16201,
+      "requests": [
+        [
+          313,
+          "/startup.mp4?a",
+          3145728,
+          4194304
+        ],
+        [
+          922,
+          "/startup.mp4?a",
+          8912896,
+          9699328
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "videos",
+      "prefetched_bytes": 5202123,
+      "empty_cache_ready_ms": 290,
+      "ready_ms": 255,
+      "visible_upper_ms": 610,
+      "pss_kib": 16845,
+      "requests": [
+        [
+          281,
+          "/startup.mp4?a",
+          3145728,
+          4194304
+        ],
+        [
+          891,
+          "/startup.mp4?a",
+          8912896,
+          9699328
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "videos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 272,
+      "ready_ms": 1477,
+      "visible_upper_ms": 1812,
+      "pss_kib": 15331,
+      "requests": [
+        [
+          234,
+          "/startup.mp4?a",
+          0,
+          1048576
+        ],
+        [
+          844,
+          "/startup.mp4?a",
+          1048576,
+          2097152
+        ],
+        [
+          844,
+          "/startup.mp4?a",
+          9699328,
+          9920715
+        ],
+        [
+          1453,
+          "/startup.mp4?a",
+          2097152,
+          3145728
+        ],
+        [
+          2422,
+          "/startup.mp4?a",
+          3145728,
+          4194304
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "videos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 270,
+      "ready_ms": 1512,
+      "visible_upper_ms": 1812,
+      "pss_kib": 16290,
+      "requests": [
+        [
+          265,
+          "/startup.mp4?b",
+          0,
+          1048576
+        ],
+        [
+          875,
+          "/startup.mp4?b",
+          9699328,
+          9920715
+        ],
+        [
+          875,
+          "/startup.mp4?b",
+          1048576,
+          2097152
+        ],
+        [
+          1484,
+          "/startup.mp4?b",
+          2097152,
+          3145728
+        ],
+        [
+          2468,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "videos",
+      "prefetched_bytes": 5202123,
+      "empty_cache_ready_ms": 299,
+      "ready_ms": 269,
+      "visible_upper_ms": 609,
+      "pss_kib": 17003,
+      "requests": [
+        [
+          296,
+          "/startup.mp4?a",
+          3145728,
+          4194304
+        ],
+        [
+          906,
+          "/startup.mp4?a",
+          8912896,
+          9699328
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "videos",
+      "prefetched_bytes": 5202123,
+      "empty_cache_ready_ms": 278,
+      "ready_ms": 284,
+      "visible_upper_ms": 656,
+      "pss_kib": 16862,
+      "requests": [
+        [
+          313,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ],
+        [
+          922,
+          "/startup.mp4?b",
+          8912896,
+          9699328
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "videos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 289,
+      "ready_ms": 1476,
+      "visible_upper_ms": 1797,
+      "pss_kib": 15506,
+      "requests": [
+        [
+          219,
+          "/startup.mp4?b",
+          0,
+          1048576
+        ],
+        [
+          828,
+          "/startup.mp4?b",
+          9699328,
+          9920715
+        ],
+        [
+          828,
+          "/startup.mp4?b",
+          1048576,
+          2097152
+        ],
+        [
+          1438,
+          "/startup.mp4?b",
+          2097152,
+          3145728
+        ],
+        [
+          2422,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ]
+      ]
+    },
+    {
+      "variant": "before",
+      "scenario": "videos",
+      "prefetched_bytes": 0,
+      "empty_cache_ready_ms": 287,
+      "ready_ms": 1485,
+      "visible_upper_ms": 1797,
+      "pss_kib": 15607,
+      "requests": [
+        [
+          234,
+          "/startup.mp4?b",
+          0,
+          1048576
+        ],
+        [
+          844,
+          "/startup.mp4?b",
+          1048576,
+          2097152
+        ],
+        [
+          844,
+          "/startup.mp4?b",
+          9699328,
+          9920715
+        ],
+        [
+          1453,
+          "/startup.mp4?b",
+          2097152,
+          3145728
+        ],
+        [
+          2422,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ]
+      ]
+    },
+    {
+      "variant": "after",
+      "scenario": "videos",
+      "prefetched_bytes": 5202123,
+      "empty_cache_ready_ms": 335,
+      "ready_ms": 278,
+      "visible_upper_ms": 625,
+      "pss_kib": 16825,
+      "requests": [
+        [
+          313,
+          "/startup.mp4?b",
+          3145728,
+          4194304
+        ],
+        [
+          922,
+          "/startup.mp4?b",
+          8912896,
+          9699328
+        ]
+      ]
+    }
+  ],
+  "summary": {
+    "photos_before": {
+      "n": 5,
+      "empty_cache_ready_ms": {
+        "median": 206,
+        "p95": 215
+      },
+      "ready_ms": {
+        "median": 782,
+        "p95": 820
+      },
+      "visible_upper_ms": {
+        "median": 1141,
+        "p95": 1187
+      },
+      "pss_kib": {
+        "median": 16026,
+        "p95": 16065
+      },
+      "prefetched_bytes": {
+        "median": 0,
+        "p95": 0
+      }
+    },
+    "photos_after": {
+      "n": 5,
+      "empty_cache_ready_ms": {
+        "median": 213,
+        "p95": 227
+      },
+      "ready_ms": {
+        "median": 207,
+        "p95": 226
+      },
+      "visible_upper_ms": {
+        "median": 578,
+        "p95": 641
+      },
+      "pss_kib": {
+        "median": 15452,
+        "p95": 15486
+      },
+      "prefetched_bytes": {
+        "median": 22521,
+        "p95": 22521
+      }
+    },
+    "videos_before": {
+      "n": 5,
+      "empty_cache_ready_ms": {
+        "median": 287,
+        "p95": 307
+      },
+      "ready_ms": {
+        "median": 1477,
+        "p95": 1512
+      },
+      "visible_upper_ms": {
+        "median": 1797,
+        "p95": 1812
+      },
+      "pss_kib": {
+        "median": 15607,
+        "p95": 16290
+      },
+      "prefetched_bytes": {
+        "median": 0,
+        "p95": 0
+      }
+    },
+    "videos_after": {
+      "n": 5,
+      "empty_cache_ready_ms": {
+        "median": 290,
+        "p95": 335
+      },
+      "ready_ms": {
+        "median": 278,
+        "p95": 284
+      },
+      "visible_upper_ms": {
+        "median": 625,
+        "p95": 657
+      },
+      "pss_kib": {
+        "median": 16845,
+        "p95": 17003
+      },
+      "prefetched_bytes": {
+        "median": 5202123,
+        "p95": 5202123
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 pub use tokio::task::JoinHandle;
@@ -173,6 +173,19 @@ impl History {
         excluded: &HashSet<String>,
         seed: usize,
     ) -> Option<&'a Item> {
+        let choices = self.eligible(items, current, single, photos_only, excluded);
+        (!choices.is_empty()).then(|| choices[seed % choices.len()])
+    }
+
+    // Work out repeat and decoder rules on the full feed before preferring a disk hit.
+    fn eligible<'a>(
+        &self,
+        items: &'a [Item],
+        current: Option<&Item>,
+        single: bool,
+        photos_only: bool,
+        excluded: &HashSet<String>,
+    ) -> Vec<&'a Item> {
         let last = current.map_or(self.last.as_str(), |i| &i.link);
         let mut pool: Vec<_> = items
             .iter()
@@ -193,17 +206,13 @@ impl History {
                 .filter(|i| !i.video())
                 .collect();
             if !photos.is_empty() {
-                return Some(photos[seed % photos.len()]);
+                return photos;
             }
         }
         if unseen.is_empty() {
             unseen = pool
         }
-        if unseen.is_empty() {
-            None
-        } else {
-            Some(unseen[seed % unseen.len()])
-        }
+        unseen
     }
     pub fn record(&mut self, items: &[Item], item: &Item) {
         let links: HashSet<_> = items.iter().map(|i| i.link.as_str()).collect();
@@ -220,15 +229,16 @@ pub struct Store {
     pub cfg: Config,
     cache: PathBuf,
     history: PathBuf,
+    next: PathBuf,
+    video_cache: Arc<stream::VideoCache>,
 }
 static HISTORY_LOCK: Mutex<()> = Mutex::new(());
-fn save<T: Serialize>(file: &Path, value: &T) {
-    if let Ok(bytes) = serde_json::to_vec(value) {
-        let tmp = file.with_extension(format!("{}.part", rand::random::<u64>()));
-        if fs::write(&tmp, bytes).is_ok() {
-            let _ = fs::rename(tmp, file);
-        }
-    }
+fn save<T: Serialize>(file: &Path, value: &T) -> bool {
+    let Ok(bytes) = serde_json::to_vec(value) else {
+        return false;
+    };
+    let tmp = Temp(file.with_extension(format!("{}.part", rand::random::<u64>())));
+    fs::write(&tmp.0, bytes).is_ok() && fs::rename(&tmp.0, file).is_ok()
 }
 #[derive(Deserialize, Serialize)]
 struct Cached<T> {
@@ -271,21 +281,33 @@ impl Store {
     pub fn new(cfg: Config, cache: &str, files: &str) -> Self {
         let cache = Path::new(cache).join("ambient-v2");
         let _ = fs::create_dir_all(&cache);
-        let history = Path::new(files).join(format!("seen-v2-{}.json", digest(&cfg.feed().0)));
+        let key = digest(&cfg.feed().0);
+        let history = Path::new(files).join(format!("seen-v2-{key}.json"));
+        let next = cache.join(format!("next-{key}.json"));
         Self {
             cfg,
             cache,
             history,
+            next,
+            video_cache: Arc::default(),
         }
     }
+    fn cached_feed(&self) -> Option<Cached<Vec<Item>>> {
+        read::<Cached<Vec<Item>>>(&self.cache.join(digest(&self.cfg.feed().0)))
+            .filter(|c| !c.value.is_empty() && c.value.iter().all(|i| valid(&i.link)))
+    }
     pub async fn feed(&self) -> Option<Vec<Item>> {
+        let cached = self.cached_feed();
+        if cached.as_ref().is_some_and(|feed| feed.expires > millis()) {
+            return cached.map(|feed| feed.value);
+        }
+        self.refresh()
+            .await
+            .or_else(|| cached.map(|feed| feed.value))
+    }
+    async fn refresh(&self) -> Option<Vec<Item>> {
         let (url, rss) = self.cfg.feed();
         let file = self.cache.join(digest(&url));
-        let cached = read::<Cached<Vec<Item>>>(&file)
-            .filter(|c| !c.value.is_empty() && c.value.iter().all(|i| valid(&i.link)));
-        if let Some(c) = cached.as_ref().filter(|c| c.expires > millis()) {
-            return Some(c.value.clone());
-        }
         let items = fetch(&url, 4 * 1024 * 1024)
             .await
             .and_then(|bytes| parse(&bytes, rss));
@@ -297,7 +319,7 @@ impl Store {
             save(&file, &c);
             Some(c.value)
         } else {
-            cached.map(|c| c.value)
+            None
         }
     }
     pub fn select(
@@ -313,18 +335,23 @@ impl Store {
                 .choose(items, current, single, photos_only, excluded, 0)
                 .cloned();
         }
-        let _lock = HISTORY_LOCK.lock().ok()?;
-        read::<History>(&self.history)
-            .unwrap_or_default()
-            .choose(
-                items,
-                current,
-                single,
-                photos_only,
-                excluded,
-                rand::random(),
-            )
-            .cloned()
+        let history = self.history();
+        let choices = history.eligible(items, current, single, photos_only, excluded);
+        if choices.is_empty() {
+            return None;
+        }
+        if let Some(item) = self.prepared(&history, &choices) {
+            return Some(item.clone());
+        }
+        let index = rand::random::<usize>() % choices.len();
+        if current.is_none() {
+            // Randomize the starting point to avoid replaying in feed order.
+            let (before, after) = choices.split_at(index);
+            if let Some(hit) = after.iter().chain(before).find(|i| self.ready(i)) {
+                return Some((*hit).clone());
+            }
+        }
+        Some(choices[index].clone())
     }
     pub fn commit(&self, items: &[Item], item: &Item) {
         let Ok(_lock) = HISTORY_LOCK.lock() else {
@@ -334,15 +361,24 @@ impl Store {
         h.record(items, item);
         save(&self.history, &h);
     }
+    fn photo_path(&self, url: &str) -> PathBuf {
+        self.cache.join(format!("{}.photo", digest(url)))
+    }
     pub fn invalidate(&self, url: &str) {
-        let _ = fs::remove_file(self.cache.join(format!("{}.photo", digest(url))));
+        let _ = fs::remove_file(self.photo_path(url));
     }
     pub async fn photo(&self, url: &str) -> Option<PathBuf> {
-        let file = self.cache.join(format!("{}.photo", digest(url)));
-        if file.is_file() {
+        self.download_photo(url, false).await
+    }
+    async fn download_photo(&self, url: &str, speculative: bool) -> Option<PathBuf> {
+        let file = self.photo_path(url);
+        if file.metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
             return Some(file);
         }
         let tmp = Temp(self.cache.join(format!("{}.part", rand::random::<u64>())));
+        if speculative {
+            self.yield_to_playback().await;
+        }
         let mut stream = client()
             .get(url)
             .send()
@@ -353,6 +389,9 @@ impl Store {
         let mut out = fs::File::create(&tmp.0).ok()?;
         let mut size = 0;
         while let Some(chunk) = stream.chunk().await.ok()? {
+            if speculative {
+                self.yield_to_playback().await;
+            }
             size += chunk.len();
             if size > 48 * 1024 * 1024 {
                 return None;
@@ -444,5 +483,6 @@ pub fn icon(code: &str) -> &'static str {
         _ => "sunny_s_cloudy",
     }
 }
+mod prefetch;
 mod stream;
 pub use stream::Stream;

@@ -42,6 +42,14 @@ Local configuration is ignored by Git. Android packages embed its contents as an
 
 The playlist prefers an unseen photograph after a video. In single-decoder mode, an already seen photo can bridge clips without clearing the set of played videos. When there are no photos, the renderer saves the current image before starting the replacement decoder. A one-item video loops in place. A cold failure switches to the clock and retries after five seconds, then at the configured interval.
 
+### Preparing the next background
+
+After a background appears, the app records the view and prepares one more item while the session is active. This runs on all connections, including metered ones. Photos stream to a temporary file and move into the cache when complete. For MP4s the app saves up to 5 MiB of compressed data, normally the first 4 MiB and the last four 256 KiB pages. The end can contain the playback index. A server that ignores ranges gets one bounded sequential read. Unknown lengths, missing pages or unusual indexes can still require network access at playback time.
+
+The next item uses the existing cache budgets. Prefetch holds only transfer buffers and opens no decoder. Active video reads take priority. Home cancels extra transfers and keeps completed data. Returning to the same session restores the current background.
+
+The launcher and screensaver share a small record per feed. On a new session, the app checks that the prepared item is still eligible and its files are present. It then tries other eligible cached items before loading normally. A local hit can appear while an expired feed refreshes. The refreshed list applies to future selections, so a recently removed item may appear once. A timer change or skip also reuses the prepared item. Only displaying an item counts as a view.
+
 ## Release rehearsal
 
 ```powershell
