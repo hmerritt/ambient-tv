@@ -210,7 +210,13 @@ impl Device {
             eglDestroySurface(display, surface);
             return None;
         }
-        let standard = Program::new(false)?;
+        let Some(standard) = Program::new(false) else {
+            eglMakeCurrent(display, n, n, n);
+            eglDestroySurface(display, surface);
+            eglDestroyContext(display, context);
+            eglReleaseThread();
+            return None;
+        };
         let extensions = glGetString(0x1F03);
         let external = if cfg!(feature = "media-codec")
             && !extensions.is_null()

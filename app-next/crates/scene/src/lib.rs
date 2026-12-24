@@ -1,11 +1,49 @@
 //! Display-independent slideshow timing and layout, in monotonic milliseconds.
 use data::{Item, Weather};
 use runtime_core::Rect;
+use std::collections::{HashMap, HashSet};
 pub const FADE: u64 = 3000;
 pub const TIMEOUT: u64 = 15000;
 pub const NEVER: u64 = u64::MAX;
 pub const CHEVRON: u64 = 1;
 pub const WEATHER: u64 = 2;
+
+/// One session's failed URLs. Keep the retry budget separate from the cooldown:
+/// a bad link must not become the only unseen item on every rotation.
+#[derive(Default)]
+pub struct Recovery {
+    failed: HashMap<String, u64>,
+    attempts: usize,
+}
+impl Recovery {
+    pub fn begin_rotation(&mut self, now: u64) {
+        self.failed.retain(|_, until| *until > now);
+        self.attempts = 0;
+    }
+    pub fn exclude(&mut self, link: &str, now: u64) {
+        self.failed.insert(link.to_owned(), now + 300_000);
+        self.attempts += 1;
+    }
+    pub fn excluded(&self) -> HashSet<String> {
+        self.failed.keys().cloned().collect()
+    }
+    pub fn available(&self, item: &Item) -> bool {
+        !self.failed.contains_key(&item.link)
+    }
+    pub fn can_retry(&self, items: &[Item], current: Option<&Item>) -> bool {
+        self.attempts < 4
+            && items
+                .iter()
+                .any(|i| self.available(i) && current.is_none_or(|c| i.link != c.link))
+    }
+    /// If nothing works, the normal retry timer must still be able to recover
+    /// after an outage, including on a one-item feed.
+    pub fn retry_if_exhausted(&mut self, items: &[Item]) {
+        if !items.iter().any(|i| self.available(i)) {
+            self.failed.clear();
+        }
+    }
+}
 
 pub fn fade(now: u64, start: u64, duration: u64) -> f32 {
     let t = (now.saturating_sub(start) as f32 / duration as f32).min(1.);
@@ -57,6 +95,11 @@ impl Timeline {
     pub fn suspend(&mut self) {
         self.controls = NEVER;
         self.deadline = NEVER;
+        // A window replacement during a cold outage must not consume the
+        // short retry before the new surface has shown anything.
+        if self.since == NEVER {
+            self.overlay = NEVER;
+        }
         // The host releases both backgrounds when it loses its surface.
         self.since = NEVER;
         self.finish = 0;
@@ -65,6 +108,13 @@ impl Timeline {
     pub fn begin(&mut self, now: u64) {
         self.rotate = NEVER;
         self.deadline = now + TIMEOUT
+    }
+    /// Startup can prefetch before the launcher has window focus. The first
+    /// visible frame gets a full deadline even after a long permission dialog.
+    pub fn activate(&mut self, now: u64) {
+        if self.deadline != NEVER {
+            self.deadline = now + TIMEOUT;
+        }
     }
     pub fn show(&mut self, now: u64) {
         // Only crossfade when the previous background is still on the surface.

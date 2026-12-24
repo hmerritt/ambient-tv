@@ -6,7 +6,7 @@ edition = "2021"
 bytes = "1"
 serde = {version = "1",features=["derive"]}
 serde_json = "1"
-quick-xml = {version="0.38",features=["serialize"]}
+quick-xml = {version="0.38",features=["serialize", "overlapped-lists"]}
 url = "2"
 rand = "0.8"
 reqwest = {version="0.12",default-features=false,features=["rustls-tls","json"]}

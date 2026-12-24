@@ -1,0 +1,6 @@
+{
+  "server": "http://127.0.0.1:8766/mixed",
+  "title": "Ambient TV",
+  "interval": 4,
+  "weather": ["test-permission-prompt"]
+}

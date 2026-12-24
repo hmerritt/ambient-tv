@@ -21,7 +21,7 @@ Set `$serial` to the intended adb serial first. For a faster emulator build appe
 
 ### Configuration
 
-The import step is optional and runs once. It reads literal settings from the existing local env.js without executing JavaScript, leaves analytics off and refuses to overwrite config/local.json. Alternatively copy config/example.json to config/local.json and fill in either `server` (base URL, automatically appends `/assets`) or `rss` (complete URL). The server takes precedence. With no feed the app shows a dark clock and retries. Use HTTPS for real feeds. The fixture server is restricted to loopback.
+The import step is optional and runs once. It reads literal settings from the existing local env.js without executing JavaScript, leaves analytics off and refuses to overwrite config/local.json. Alternatively copy config/example.json to config/local.json and fill in either `server` (base URL, automatically appends `/assets`) or `rss` (complete RSS or Atom feed URL). The server takes precedence. With no feed the app keeps the white background and retries. Use HTTPS for feeds and media. HTTP is reserved for loopback fixtures.
 
 | Key | Purpose |
 | --- | --- |
@@ -41,17 +41,21 @@ Local configuration is ignored by Git. Android packages embed its contents as an
 - [crates/data/](crates/data/) owns parsing, selection, persistence, weather, analytics and streaming. The metadata caches last 24 hours for the server and two hours for RSS. Failed refreshes retain the last valid feed. Weather readings last four hours and retry after five minutes. Photo and compressed video stores each have a 128 MiB disk budget. A background task requests up to 1 MiB at a time and queues up to eight 256 KiB pages of compressed video per player. Playback can start with the first page. Seeking replaces the queue, except when probing the last page for the MP4 index.
 - [android/](android/) owns Android identity, launcher, screensaver, permissions, assets and build variants. Original art and the Roboto Medium font are copied locally. Roboto is copyright 2011 Google Inc., licensed under Apache 2.0. See android/app/src/main/assets/LICENSE.
 
-The playlist prefers an unseen photograph after a video. In single-decoder mode, an already seen photo can bridge clips without clearing the set of played videos. When there are no photos, the renderer saves the current image before starting the replacement decoder. A one-item video loops in place. A cold failure switches to the clock and retries after five seconds, then at the configured interval.
+The playlist prefers an unseen photograph after a video. In single-decoder mode, an already seen photo can bridge clips without clearing the set of played videos. When there are no photos, the renderer saves the current image before starting the replacement decoder. If the replacement fails, it restarts the previous video. A one-item video loops in place. Failed media URLs are skipped for five minutes while other items are available. If everything fails on cold start, the app retries after five seconds, then at the configured interval.
+
+The launcher accepts `ambient-tv://open`. Its accessibility description includes the time, available weather, scene credits and skip instructions. On TV, automatic playback respects the system's idle timer. Only a video selected by the user can keep the TV awake. The system manages the screensaver separately.
 
 ### Preparing the next background
 
-After a background appears, the app records the view and prepares one more item while the session is active. This runs on all connections, including metered ones. Photos stream to a temporary file and move into the cache when complete. For MP4s the app saves up to 5 MiB of compressed data, normally the first 4 MiB and the last four 256 KiB pages. The end can contain the playback index. A server that ignores ranges gets one bounded sequential read. Unknown lengths, missing pages or unusual indexes can still require network access at playback time.
+After a background appears, the app records the view. On an unmetered connection it also prepares one more item while the session is active. Metered connections still support active playback and feed refresh. Photos stream to a temporary file and move into the cache when complete. For MP4s the app saves up to 5 MiB of compressed data, normally the first 4 MiB and the last four 256 KiB pages. The end can contain the playback index. A server that ignores ranges gets one bounded sequential read. Unknown lengths, missing pages or unusual indexes can still require network access at playback time.
 
 The next item uses the existing cache budgets. Prefetch holds only transfer buffers and opens no decoder. Active video reads take priority. Home cancels extra transfers and keeps completed data. Returning to the same session restores the current background.
 
 The launcher and screensaver share a small record per feed. On a new session, the app checks that the prepared item is still eligible and its files are present. It then tries other eligible cached items before loading normally. A local hit can appear while an expired feed refreshes. The refreshed list applies to future selections, so a recently removed item may appear once. A timer change or skip also reuses the prepared item. Only displaying an item counts as a view.
 
 ## Release rehearsal
+
+Release builds require a real configuration file with an HTTPS server or feed. The build rejects missing, example and test profiles, malformed JSON and invalid playback settings. The bundle verifier checks the configuration embedded in the AAB again. These checks do not test server availability.
 
 ```powershell
 android\gradlew.bat -p android :app:bundleRelease

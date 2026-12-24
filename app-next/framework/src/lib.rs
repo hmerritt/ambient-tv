@@ -35,6 +35,25 @@ impl Wait {
         }
     }
 }
+
+/// Budget per window, replenished only after actually presenting a frame.
+/// A broken driver must not spin creating and destroying contexts forever.
+#[cfg(any(test, target_os = "android"))]
+#[derive(Default)]
+struct SurfaceRetry {
+    failures: usize,
+    due: Option<u64>,
+}
+#[cfg(any(test, target_os = "android"))]
+impl SurfaceRetry {
+    fn failed(&mut self, now: u64) {
+        self.due = [100, 500, 2000].get(self.failures).map(|delay| now + delay);
+        self.failures += 1;
+    }
+    fn wait(&self, visible: bool) -> Wait {
+        self.due.filter(|_| visible).map_or(Wait::Idle, Wait::Until)
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect(pub f32, pub f32, pub f32, pub f32);
 
@@ -48,6 +67,19 @@ pub fn crop(w: f32, h: f32, dest: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn surface_retries_pause_when_hidden_and_eventually_stop() {
+        let mut retry = SurfaceRetry::default();
+        assert_eq!(retry.wait(true), Wait::Idle);
+        for delay in [100, 500, 2000] {
+            retry.failed(50);
+            assert_eq!(retry.wait(false), Wait::Idle);
+            assert_eq!(retry.wait(true).timeout(50), delay);
+            assert_eq!(retry.wait(true).timeout(50 + delay as u64), 0);
+        }
+        retry.failed(1000);
+        assert_eq!(retry.wait(true), Wait::Idle);
+    }
     #[test]
     fn sleeps_and_deadlines() {
         assert_eq!(Wait::Idle.timeout(123), -1);

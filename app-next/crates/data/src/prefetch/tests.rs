@@ -72,7 +72,7 @@ impl Fixture {
         runtime().block_on(async {
             tokio::time::timeout(
                 Duration::from_secs(5),
-                self.store.prefetch(&self.items[0], false),
+                self.store.prefetch(&self.items[0], false, &HashSet::new()),
             )
             .await
             .unwrap()
@@ -84,6 +84,35 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.dir).unwrap();
     }
+}
+
+#[test]
+fn only_loopback_feeds_can_load_cleartext_test_assets() {
+    let mut f = Fixture::new(&["local.jpg"]);
+    let local = &f.items[0].link;
+    assert!(f.store.media_allowed(local));
+    assert!(!f.store.media_allowed("http://example.org/remote.mp4"));
+    f.store.cfg.server = "https://example.org".into();
+    f.feed(&f.items, u64::MAX);
+    assert!(f.store.cached_feed().is_none());
+    assert!(!f.store.media_allowed(local));
+    assert!(f.store.media_allowed("https://example.org/remote.mp4"));
+}
+
+#[test]
+fn failed_asset_is_skipped_even_when_prefetched() {
+    let f = Fixture::new(&["ok.jpg", "broken.jpg"]);
+    fs::write(f.store.photo_path(&f.items[1].link), b"invalid image").unwrap();
+    assert_eq!(f.prefetch().as_ref(), Some(&f.items[1]));
+    assert!(f.store.next.exists());
+    let blocked = HashSet::from([f.items[1].link.clone()]);
+    assert!(runtime()
+        .block_on(f.store.prefetch(&f.items[0], false, &blocked))
+        .is_none());
+    assert!(f
+        .store
+        .select(&f.items, Some(&f.items[0]), false, false, &blocked)
+        .is_none());
 }
 
 #[test]
@@ -227,7 +256,8 @@ fn a_slow_refresh_updates_the_next_choice_without_delaying_the_first_photo() {
         ..Item::default()
     }];
     let next = refreshed[0].clone();
-    let job = runtime().spawn(async move { store.prefetch(&current, false).await });
+    let job =
+        runtime().spawn(async move { store.prefetch(&current, false, &HashSet::new()).await });
     // Hold back the response until we have checked what the viewer sees.
     let (mut server, _) = request(&f.listener, "assets");
     assert_eq!(f.store.history().last, f.items[1].link);
@@ -250,7 +280,7 @@ fn cancelling_a_stalled_photo_drops_the_partial_file() {
     let f = Fixture::new(&["a.jpg", "b.jpg"]);
     let store = f.store.clone();
     let item = f.items[0].clone();
-    let job = runtime().spawn(async move { store.prefetch(&item, false).await });
+    let job = runtime().spawn(async move { store.prefetch(&item, false, &HashSet::new()).await });
     let (mut socket, _) = request(&f.listener, "b.jpg");
     socket
         .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\nincomplete")
@@ -280,13 +310,14 @@ fn a_late_download_cannot_replace_the_choice_of_a_newer_session() {
     let f = Fixture::new(&["a.jpg", "b.jpg"]);
     let older = f.store.clone();
     let first = f.items[0].clone();
-    let pending = runtime().spawn(async move { older.prefetch(&first, false).await });
+    let pending =
+        runtime().spawn(async move { older.prefetch(&first, false, &HashSet::new()).await });
     let (mut response, _) = request(&f.listener, "b.jpg");
     let newer = f.restart();
     newer.commit(&f.items, &f.items[1]);
     fs::write(newer.photo_path(&f.items[0].link), b"cached").unwrap();
     assert_eq!(
-        runtime().block_on(newer.prefetch(&f.items[1], false)),
+        runtime().block_on(newer.prefetch(&f.items[1], false, &HashSet::new())),
         Some(f.items[0].clone())
     );
     respond(&mut response, b"late photo");

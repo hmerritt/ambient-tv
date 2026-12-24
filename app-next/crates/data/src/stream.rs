@@ -337,9 +337,12 @@ struct Download {
 }
 impl Download {
     async fn open(url: &str, start: u64, end: u64, allow_skip: bool) -> Option<Self> {
+        if !super::valid(url) {
+            return None;
+        }
         static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
         let response = HTTP
-            .get_or_init(reqwest::Client::new)
+            .get_or_init(|| super::http_builder().build().expect("stream client"))
             .get(url)
             .header(RANGE, format!("bytes={start}-{end}"))
             .header("Accept-Encoding", "identity")

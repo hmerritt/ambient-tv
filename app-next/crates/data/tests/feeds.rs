@@ -8,6 +8,95 @@ fn item(name: &str) -> Item {
     }
 }
 #[test]
+fn production_config_must_have_a_real_feed() {
+    for server in [
+        "",
+        "broken",
+        "https://",
+        "https://localhost",
+        "http://cdn.example.org",
+        "https://127.0.0.1:8765",
+        "https://[::1]",
+        "https://example.invalid",
+        "https://cdn.example.org?query",
+    ] {
+        assert!(
+            Config {
+                server: server.into(),
+                ..Default::default()
+            }
+            .validate_release()
+            .is_err(),
+            "{server}"
+        );
+    }
+    let mut config = Config {
+        rss: "https://example.org/rss?type=photos".into(),
+        ..Default::default()
+    };
+    assert!(config.validate_release().is_ok());
+    config.server = "http://127.0.0.1:8765".into();
+    assert!(config.validate_release().is_err(), "server takes priority");
+    config.server = "https://example.org/api".into();
+    assert!(config.validate_release().is_ok());
+    config.fixed_order = true;
+    assert!(config.validate_release().is_err());
+}
+
+#[test]
+fn release_validation_rejects_invalid_playback_and_analytics() {
+    let mut config = Config {
+        server: "https://example.org/api".into(),
+        interval: 86_401,
+        ..Default::default()
+    };
+    assert!(config.validate_release().is_err());
+    config.interval = 120;
+    config.decoders = 3;
+    assert!(config.validate_release().is_err());
+    config.decoders = 1;
+    config.analytics = Some(Analytics {
+        endpoint: "http://events.example.org".into(),
+        domain: "example.org".into(),
+    });
+    assert!(config.validate_release().is_err());
+    config.analytics.as_mut().unwrap().endpoint = "https://events.example.org".into();
+    assert!(config.validate_release().is_ok());
+    config.analytics.as_mut().unwrap().domain.clear();
+    assert!(config.validate_release().is_err());
+}
+#[test]
+fn atom_and_multiple_rss_links() {
+    let atom = br#"<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+      <link rel="enclosure" href="https://example.org/skip"/>
+      <title>Photo</title>
+      <link href="https://example.org/a.jpg?q=1&amp;x=2"/>
+      <summary>A &amp; B</summary><author><name>Tom</name></author></entry></feed>"#;
+    let items = parse(atom, true).unwrap();
+    assert_eq!(items[0].link, "https://example.org/a.jpg?q=1&x=2");
+    assert_eq!(items[0].description, "A & B");
+    assert_eq!(items[0].attribution, "Tom");
+    let rss = br#"<rss><channel><item><link>https://example.org/a.jpg</link>
+      <author>Tom</author><link>https://example.org/second.jpg</link><author>Bob</author></item>
+      <item><link>http://example.org/unsafe.jpg</link></item></channel></rss>"#;
+    let items = parse(rss, true).unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].link, "https://example.org/a.jpg");
+    assert_eq!(items[0].attribution, "Tom");
+}
+#[test]
+fn expired_or_invalid_readings_are_hidden() {
+    let mut w = Weather {
+        expires: 20,
+        temp: 10.,
+        icon: "01d".into(),
+    };
+    assert!(w.fresh(19));
+    assert!(!w.fresh(20));
+    w.icon.clear();
+    assert!(!w.fresh(19));
+}
+#[test]
 fn json_validation() {
     assert!(parse(b"[]", false).is_none());
     assert!(parse(b"invalid", false).is_none());

@@ -42,6 +42,7 @@ fn notify(token: i64) {
 pub enum Status {
     Waiting,
     Playing,
+    CodecUnavailable,
     Failed,
 }
 struct Decoder(*mut AMediaCodec);
@@ -61,6 +62,7 @@ struct Worker {
     clip: GlobalRef,
     stop: AtomicBool,
     failed: AtomicBool,
+    codec_unavailable: AtomicBool,
     released: Arc<AtomicBool>,
 }
 impl Worker {
@@ -101,6 +103,7 @@ impl Worker {
         let mime = CString::new(mime).ok()?;
         let codec = AMediaCodec_createDecoderByType(mime.as_ptr());
         if codec.is_null() {
+            self.codec_unavailable.store(true, Release);
             return None;
         }
         let _decoder = Decoder(codec);
@@ -151,6 +154,7 @@ impl Worker {
         AMediaFormat_delete(fmt);
         ANativeWindow_release(win);
         if cfg.0 != 0 || AMediaCodec_start(codec).0 != 0 {
+            self.codec_unavailable.store(true, Release);
             return None;
         }
         let mut first_release: Option<Instant> = None;
@@ -331,6 +335,7 @@ impl Player {
             clip,
             stop: false.into(),
             failed: false.into(),
+            codec_unavailable: false.into(),
             released: Arc::new(false.into()),
         });
         let player = Self {
@@ -364,11 +369,17 @@ impl Player {
     pub fn released(&self) -> Arc<AtomicBool> {
         self.worker.released.clone()
     }
+    pub(crate) fn failure(&self) -> Option<Status> {
+        self.worker.failed.load(Acquire).then(|| {
+            if self.worker.codec_unavailable.load(Acquire) {
+                Status::CodecUnavailable
+            } else {
+                Status::Failed
+            }
+        })
+    }
     #[cfg(feature = "vulkan")]
     pub(crate) fn latest(&self) -> Result<Option<reader::Image>, ()> {
-        if self.worker.failed.load(Acquire) {
-            return Err(());
-        }
         let (_, slot) = self.worker.reader.as_ref().ok_or(())?;
         match slot.get() {
             Some(r) => r.latest(),
@@ -382,9 +393,6 @@ impl Player {
         height: &mut f32,
     ) -> Status {
         let w = &self.worker;
-        if w.failed.load(Acquire) {
-            return Status::Failed;
-        }
         let changed = w.ctx.with_env(|e| {
             if !e.call_method(&w.clip, "latch", "()Z", &[])?.z()? {
                 return Ok(false);

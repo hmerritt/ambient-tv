@@ -52,7 +52,8 @@ ext.rustPackage = 'ambient-tv'
 ext.frameworkDir = file('../../framework')
 apply from: new File(frameworkDir,'android/rust.gradle')
 
-def cfg = file("../../config/" + (project.findProperty('ambientConfig') ?: 'local') + ".json")
+def profile = project.findProperty('ambientConfig') ?: 'local'
+def cfg = file("../../config/" + profile + ".json")
 def prepareConfig = tasks.register('prepareAmbientConfig', Sync) {
     from(cfg.exists() ? cfg : file('../../config/example.json'))
     rename { 'config.json' }
@@ -60,4 +61,20 @@ def prepareConfig = tasks.register('prepareAmbientConfig', Sync) {
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ambient').get().asFile)
 preBuild.dependsOn prepareConfig
+
+def validateReleaseConfig = tasks.register('validateReleaseConfig', Exec) {
+    dependsOn prepareConfig
+    workingDir file('../..')
+    commandLine 'cargo', 'run', '--quiet', '--locked', '-p', 'data', '--bin', 'validate-config',
+        '--', layout.buildDirectory.file('generated/ambient/config.json').get().asFile.absolutePath
+    doFirst {
+        if (!cfg.isFile() || !(profile ==~ /[A-Za-z0-9_-]+/) ||
+                profile in ['example', 'benchmark', 'fixture', 'regression']) {
+            throw new GradleException("A production configuration is required for release builds")
+        }
+    }
+}
+tasks.configureEach {
+    if (name == 'preReleaseBuild') dependsOn validateReleaseConfig
+}
 

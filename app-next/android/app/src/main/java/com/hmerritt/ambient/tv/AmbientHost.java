@@ -4,7 +4,11 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.location.*;
+import android.net.ConnectivityManager;
+import android.view.View;
+import android.view.WindowManager;
 import dev.rustframe.host.Host;
 import dev.rustframe.media.*;
 import java.io.*;
@@ -53,6 +57,31 @@ public final class AmbientHost extends Host {
     public String clock() {
         Calendar now = Calendar.getInstance();
         return String.format(Locale.ROOT, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE));
+    }
+    public String prefetchPolicy() {
+        ConnectivityManager network = context.getSystemService(ConnectivityManager.class);
+        return network != null && !network.isActiveNetworkMetered() ? "allow" : "defer";
+    }
+
+    // Called on a render thread only when the scene, weather or minute changes.
+    public void sceneChanged(String description, boolean hasMedia, boolean interactiveVideo) {
+        if (!(context instanceof Activity)) return;
+        Activity activity = (Activity) context;
+        activity.runOnUiThread(() -> {
+            if (activity.isDestroyed()) return;
+            boolean tv = (activity.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
+            int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            if (hasMedia && (!tv || interactiveVideo)) activity.getWindow().addFlags(flag);
+            else activity.getWindow().clearFlags(flag);
+
+            View content = activity.findViewById(android.R.id.content);
+            if (content != null) {
+                content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                content.setContentDescription(hasMedia
+                    ? activity.getString(R.string.scene_controls, description) : description);
+            }
+        });
     }
     private boolean hasPermission() {
         return context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)

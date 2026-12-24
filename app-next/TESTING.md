@@ -2,6 +2,25 @@
 
 Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
 
+## TV playback regressions
+
+Run from `app-next` with a disposable English-language TV emulator on API 24 (x86) or API 36 (x86_64). Install Pillow and put ffmpeg and adb on PATH. Set `$serial` to the emulator serial. The runner resets the benchmark package, serves synthetic media over adb reverse on device port 8766 and denies the test permission prompt.
+
+```powershell
+android\gradlew.bat -p android :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBenchmark -PambientConfig=regression '-PrustAbis=x86,x86_64'
+adb -s $serial install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $serial install -r android/app/build/outputs/apk/benchmark/app-benchmark.apk
+adb -s $serial shell am instrument -w com.hmerritt.ambient.tv.next.test/androidx.test.runner.AndroidJUnitRunner
+python -B tools/tv_regression.py $serial
+```
+
+The Android tests cover the launcher link, TV icons, network policy, screensaver registration and native bridge. The playback runner holds the permission dialog past the startup timeout, checks a mixed playlist with a missing video, verifies accessible controls and compares screen captures after failures in both decoder modes. It also checks decoder release on Home, the white offline fallback, idle behavior and recovery from HTTP 503.
+
+On 24 December 2026 all five instrumentation tests and the playback runner passed on both Android TV API 24 and Google TV API 36. On each emulator, test-signed splits from the unsigned four-ABI bundle opened via `ambient-tv://open`, showed a live-feed photo, advanced on remote input and started the system screensaver.
+
+Separate disposable debug builds on both TVs simulated graphics initialization and presentation failures, a second decoder allocation failure, a metered connection and an expired weather reading with a failed refresh. Both TVs recovered the picture, played the replacement clip with one decoder, deferred speculative media requests and removed the expired reading. Atom and multi-link RSS fixtures also showed the expected credits. These simulations used temporary source changes outside this checkout and are separate from the automated runner above.
+
 ## First frame at full opacity on the POCO X7 Pro
 
 On 24 December 2026, the POCO X7 Pro displayed the prepared asset at full opacity on the first app frame in **all 24 cold starts**. Both builds had disk prefetch. The comparison used e50c3db with its 500 ms opening fade and the new startup path. [Individual display timings and frame counts](benchmarks/poco-x7-pro/instant-start.json) include the empty-cache launches separately as pair 0.

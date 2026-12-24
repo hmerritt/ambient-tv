@@ -29,12 +29,18 @@ def bundletool(*cmd):
 manifest=bundletool("dump","manifest")
 assert 'package="com.hmerritt.ambient.tv"' in manifest
 for name in ("MainActivity","AmbientDreamService","android.permission.BIND_DREAM_SERVICE",
+             'android:scheme="ambient-tv"',
              "android.intent.category.LEANBACK_LAUNCHER",'android:minSdkVersion="24"'):
     assert name in manifest,name
 config=bundletool("dump","config")
 assert "PAGE_ALIGNMENT_16K" in config
 with zipfile.ZipFile(args.bundle) as z,zipfile.ZipFile(out/"symbols.zip","w",zipfile.ZIP_DEFLATED) as sym:
     names=z.namelist()
+    # Validate the exact asset shipped by this bundle, including when inspecting
+    # a build made on a different machine. Keep credentials out of the logs.
+    subprocess.run(["cargo", "run", "--quiet", "--locked", "-p", "data",
+                    "--bin", "validate-config", "--", "-"],
+                   input=z.read("base/assets/config.json"), check=True)
     assert {n for n in names if n.endswith(".so")}=={f"base/lib/{abi}/libambient_tv.so" for abi in abis}
     assert all(not n.endswith((".jsbundle",".android.bundle")) for n in names)
     for abi,triple in abis.items():

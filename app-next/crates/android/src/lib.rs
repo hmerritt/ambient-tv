@@ -6,13 +6,11 @@ use runtime_core::{
     render::Canvas,
     Event, Wait,
 };
-use scene::{Credits, Overlay, Timeline, CHEVRON, NEVER, WEATHER};
-use std::{
-    collections::HashSet,
-    sync::mpsc::{self, Receiver, Sender},
-};
+use scene::{Credits, Overlay, Recovery, Timeline, CHEVRON, NEVER, WEATHER};
+use std::sync::mpsc::{self, Receiver, Sender};
 
 enum ResultMsg {
+    LoadingPhoto(u64, String),
     Selected(u64, Vec<Item>, Option<Item>, Option<GlobalRef>),
     Weather(u64, Option<Weather>),
 }
@@ -41,7 +39,8 @@ struct Ambient {
     epoch: u64,
     next: u64,
     items: Vec<Item>,
-    excluded: HashSet<String>,
+    recovery: Recovery,
+    loading_photo: Option<String>,
     old: Option<Layer>,
     current: Option<Layer>,
     pending: Option<Layer>,
@@ -56,6 +55,9 @@ struct Ambient {
     weather: Option<Weather>,
     weather_due: u64,
     weather_at: u64,
+    skip_requested: bool,
+    user_playback: bool,
+    announced: Option<(u64, u64, u64, bool)>,
     started: u64,
     usage: usize,
     elapsed: u64,
@@ -82,7 +84,8 @@ fn create(ctx: Context) -> Box<dyn App> {
         epoch: 0,
         next: 10,
         items: Vec::new(),
-        excluded: HashSet::new(),
+        recovery: Recovery::default(),
+        loading_photo: None,
         old: None,
         current: None,
         pending: None,
@@ -97,6 +100,9 @@ fn create(ctx: Context) -> Box<dyn App> {
         weather: None,
         weather_due: 0,
         weather_at: 0,
+        skip_requested: false,
+        user_playback: false,
+        announced: None,
         started: 0,
         usage: 0,
         elapsed: 0,
@@ -118,6 +124,7 @@ impl Drop for Ambient {
 impl Ambient {
     fn cancel(&mut self) {
         self.next += 1;
+        self.loading_photo = None;
         if let Some(job) = self.work.take() {
             job.abort()
         }
@@ -131,10 +138,15 @@ impl Ambient {
         let ctx = self.ctx.clone();
         let store = self.store.clone();
         let tx = self.tx.clone();
-        let current = self.current.as_ref().map(|l| l.item.clone());
+        // A snapshot is a temporary placeholder, never a playing one-item feed.
+        let current = self
+            .current
+            .as_ref()
+            .filter(|l| l.live || !l.item.video())
+            .map(|l| l.item.clone());
         let single = self.single;
-        let excluded = self.excluded.clone();
-        let resume = self.resume.take();
+        let excluded = self.recovery.excluded();
+        let resume = self.resume.take().filter(|i| !excluded.contains(&i.link));
         let (w, h) = c.map_or((0, 0), |c| (c.width as i32, c.height as i32));
         self.time.begin(now);
         self.work = Some(runtime().spawn(async move {
@@ -143,6 +155,7 @@ impl Ambient {
                 .await;
             let mut photo = None;
             if let Some(i) = item.as_ref().filter(|i| !i.video()) {
+                let _ = tx.send(ResultMsg::LoadingPhoto(id, i.link.clone()));
                 if let Some(path) = store.photo(&i.link).await {
                     let worker = ctx.clone();
                     photo = runtime()
@@ -180,10 +193,30 @@ impl Ambient {
     }
     fn display(&mut self, layer: Layer, now: u64) {
         self.show_title = false;
+        self.user_playback = std::mem::take(&mut self.skip_requested) && layer.live;
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|l| !l.live && l.item.link == layer.item.link)
+        {
+            // Restarting the decoder behind a held frame is not another view.
+            self.old = self.current.replace(layer);
+            self.time.show(now);
+            self.time.finish = now;
+            log("Restored video playback");
+            return;
+        }
         let store = self.store.clone();
-        let items = self.items.clone();
+        let excluded = self.recovery.excluded();
+        let items: Vec<_> = self
+            .items
+            .iter()
+            .filter(|i| !excluded.contains(&i.link))
+            .cloned()
+            .collect();
         let item = layer.item.clone();
         let single = self.single;
+        let ctx = self.ctx.clone();
         // The view must survive a quick Home/skip even if prefetch is cancelled.
         let committed = runtime().spawn_blocking(move || {
             store.commit(&items, &item);
@@ -191,7 +224,12 @@ impl Ambient {
         });
         self.prefetch = Some(runtime().spawn(async move {
             if let Ok((store, item)) = committed.await {
-                if let Some(next) = store.prefetch(&item, single).await {
+                if ctx.string("prefetchPolicy") != "allow" {
+                    // Keep stale-feed refresh independent of speculative media.
+                    let _ = store.feed().await;
+                    return;
+                }
+                if let Some(next) = store.prefetch(&item, single, &excluded).await {
                     log(if next.video() {
                         "Prefetched video"
                     } else {
@@ -209,39 +247,52 @@ impl Ambient {
         ));
         self.old = self.current.replace(layer);
         self.time.show(now);
-        self.excluded.clear();
     }
     fn fail(&mut self, c: &mut Canvas, now: u64) {
+        self.skip_requested = false;
         self.cancel();
         if let Some(p) = self.pending.take() {
             c.remove(p.id)
         }
+        self.recovery.retry_if_exhausted(&self.items);
         self.time.fail(now);
         log("Load failed, retaining last good scene");
     }
-    fn video_error(&mut self, c: &mut Canvas, now: u64, layer: Layer) {
+    fn video_error(&mut self, c: &mut Canvas, now: u64, layer: Layer, codec_unavailable: bool) {
         c.remove(layer.id);
-        if self.current.as_ref().is_some_and(|l| l.live) && !self.single {
+        if codec_unavailable && self.current.as_ref().is_some_and(|l| l.live) && !self.single {
             // The second codec may be unsupported despite driver capability reports.
             self.single = true;
             log("Retrying with one decoder");
             self.load(Some(c), now, false);
         } else {
-            self.excluded.insert(layer.item.link);
-            if self
-                .items
-                .iter()
-                .any(|i| !i.video() && !self.excluded.contains(&i.link))
-            {
-                self.load(Some(c), now, true)
-            } else {
-                self.fail(c, now)
-            }
+            self.failed_item(c, now, &layer.item.link);
+        }
+    }
+    fn failed_item(&mut self, c: &mut Canvas, now: u64, link: &str) {
+        self.recovery.exclude(link, now);
+        let current = self.current.as_ref().map(|l| &l.item);
+        if let Some(held) = self
+            .current
+            .as_ref()
+            .filter(|l| l.item.video() && !l.live && self.recovery.available(&l.item))
+        {
+            self.resume = Some(held.item.clone());
+            self.load(Some(c), now, false);
+        } else if self.recovery.can_retry(&self.items, current) {
+            let prefer_photo = self.items.iter().any(|i| {
+                !i.video() && self.recovery.available(i) && current.is_none_or(|v| v.link != i.link)
+            });
+            self.load(Some(c), now, prefer_photo);
+        } else {
+            self.fail(c, now);
         }
     }
     fn selected(&mut self, c: &mut Canvas, now: u64, item: Option<Item>, bmp: Option<GlobalRef>) {
         self.work = None;
+        self.loading_photo = None;
         let Some(item) = item else {
+            self.skip_requested = false;
             if self.current.is_some() && !self.items.is_empty() {
                 self.time.later(now)
             } else {
@@ -254,13 +305,8 @@ impl Ambient {
             if bmp.is_some_and(|b| c.upload(layer.id, b)) {
                 self.display(layer, now)
             } else {
-                self.excluded.insert(layer.item.link.clone());
                 self.store.invalidate(&layer.item.link);
-                if self.excluded.len() < self.items.len() && self.excluded.len() < 4 {
-                    self.load(Some(c), now, false)
-                } else {
-                    self.fail(c, now)
-                }
+                self.failed_item(c, now, &layer.item.link);
             }
             return;
         }
@@ -282,7 +328,7 @@ impl Ambient {
         ) {
             self.pending = Some(layer)
         } else {
-            self.video_error(c, now, layer)
+            self.video_error(c, now, layer, false)
         }
     }
     fn update(&mut self, c: &mut Canvas, now: u64) {
@@ -300,7 +346,11 @@ impl Ambient {
             c.video_status(l.id);
         }
         if let Some(l) = self.current.as_mut().filter(|l| l.live) {
-            if c.video_status(l.id) == Status::Failed {
+            if matches!(
+                c.video_status(l.id),
+                Status::Failed | Status::CodecUnavailable
+            ) {
+                let failed = l.item.link.clone();
                 c.image(l.id, c.screen(), 1.);
                 if let Some(old) = self.old.take() {
                     c.remove(l.id);
@@ -317,32 +367,28 @@ impl Ambient {
                 if let Some(p) = self.pending.take() {
                     c.remove(p.id)
                 }
-                self.time.rotate = now;
-            }
-        }
-        if now >= self.time.deadline {
-            if let Some(p) = self.pending.take() {
-                self.video_error(c, now, p)
-            } else {
-                self.fail(c, now)
+                self.failed_item(c, now, &failed);
             }
         }
         if now >= self.time.rotate.max(self.time.finish) {
             if let Some(p) = self.pending.take() {
                 c.remove(p.id)
             }
-            self.excluded.clear();
+            self.recovery.begin_rotation(now);
             self.load(Some(c), now, false)
         }
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
+                ResultMsg::LoadingPhoto(id, link) if id == self.next => {
+                    self.loading_photo = Some(link)
+                }
                 ResultMsg::Selected(id, items, item, bmp) if id == self.next => {
                     self.items = items;
                     self.selected(c, now, item, bmp);
                 }
                 ResultMsg::Weather(epoch, result) if epoch == self.epoch => {
                     self.weather_due = now + 300_000;
-                    if let Some(w) = result {
+                    if let Some(w) = result.filter(|w| w.fresh(data::millis())) {
                         self.weather_due = now + w.expires.saturating_sub(data::millis()).max(1000);
                         self.weather_at = now;
                         c.remove(WEATHER);
@@ -356,7 +402,19 @@ impl Ambient {
             match c.video_status(p.id) {
                 Status::Playing => self.display(p, now),
                 Status::Waiting => self.pending = Some(p),
-                Status::Failed => self.video_error(c, now, p),
+                Status::Failed => self.video_error(c, now, p, false),
+                Status::CodecUnavailable => self.video_error(c, now, p, true),
+            }
+        }
+        // A static scene can sleep until the deadline. Drain any completed
+        // results and identify an in-flight photo before timing it out.
+        if now >= self.time.deadline {
+            if let Some(p) = self.pending.take() {
+                self.video_error(c, now, p, false)
+            } else if let Some(link) = self.loading_photo.take() {
+                self.failed_item(c, now, &link)
+            } else {
+                self.fail(c, now)
             }
         }
     }
@@ -365,9 +423,61 @@ impl Ambient {
             self.clock = self.ctx.string("clock");
             self.minute = now + 60000 - data::millis() % 60000;
         }
+        if self
+            .weather
+            .as_ref()
+            .is_some_and(|w| !w.fresh(data::millis()))
+        {
+            self.weather = None;
+            self.weather_at = 0;
+            self.announced = None;
+        }
         if now >= self.weather_due {
             self.update_weather()
         }
+    }
+    fn update_launcher(&mut self) {
+        if self.ctx.dream {
+            return;
+        }
+        let media = self.current.as_ref().filter(|l| l.live || !l.item.video());
+        let playing = self.user_playback && media.is_some_and(|l| l.live);
+        let state = (
+            media.map_or(0, |l| l.id),
+            self.minute,
+            self.weather_at,
+            playing,
+        );
+        if self.announced == Some(state) {
+            return;
+        }
+        self.announced = Some(state);
+        let mut description = self.clock.clone();
+        if let Some(w) = &self.weather {
+            description.push_str(&format!(
+                ", {:.0} degrees Celsius, {}",
+                w.temp,
+                data::icon(&w.icon).replace('_', " ")
+            ));
+        }
+        if let Some(layer) = media {
+            for label in [&layer.credits.title, &layer.credits.by] {
+                if !label.is_empty() {
+                    description.push_str(", ");
+                    description.extend(label.chars().take(350));
+                }
+            }
+        }
+        self.ctx.with_env(|e| {
+            let text = e.new_string(description)?;
+            e.call_method(
+                &self.ctx.host,
+                "sceneChanged",
+                "(Ljava/lang/String;ZZ)V",
+                &[(&text).into(), media.is_some().into(), playing.into()],
+            )?
+            .v()
+        });
     }
     fn analytics(&mut self, now: u64) -> u64 {
         const USAGE: [(u64, &str); 7] = [
@@ -397,6 +507,7 @@ impl App for Ambient {
     fn event(&mut self, event: Event, now: u64) {
         match event {
             Event::Active(true) => {
+                self.time.activate(now);
                 self.started = now;
                 self.minute = 0;
                 self.weather_due = 0;
@@ -415,9 +526,13 @@ impl App for Ambient {
                 self.old = None;
                 self.pending = None;
                 self.time.suspend();
+                self.skip_requested = false;
+                self.user_playback = false;
+                self.update_launcher();
             }
             Event::Select | Event::Tap { .. } if !self.ctx.dream && self.current.is_some() => {
                 if self.time.press(now) {
+                    self.skip_requested = true;
                     self.cancel();
                     self.time.deadline = NEVER;
                     self.store.cfg.event("image/skip");
@@ -440,6 +555,7 @@ impl App for Ambient {
         if self.time.overlay != now {
             self.update_overlay(now);
         }
+        self.update_launcher();
         c.clear(0xffffff);
         let screen = c.screen();
         if let Some(old) = &self.old {

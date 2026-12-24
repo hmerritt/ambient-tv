@@ -11,7 +11,6 @@ public final class MainActivity extends NativeActivity {
     @Override protected void onCreate(Bundle state) {
         runtime.setFont("Roboto-Medium.ttf");
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ((AmbientHost)runtime).requestWeatherAccess(this);
     }
     @Override public void onWindowFocusChanged(boolean focused) {

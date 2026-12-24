@@ -344,6 +344,9 @@ impl Canvas {
         let Some(p) = self.videos.get_mut(&id) else {
             return Status::Failed;
         };
+        if let Some(error) = p.failure() {
+            return error;
+        }
         match &self.device {
             Device::Gl(_) => match self.images.get_mut(&id) {
                 Some(Texture::Gl(t)) => p.update(&mut t.transform, &mut t.w, &mut t.h),

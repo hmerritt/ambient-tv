@@ -96,10 +96,15 @@ impl Store {
 
     /// Run after committing the displayed item. No decoder, bitmap or player
     /// queue is needed. Dropping this future cancels speculative network I/O.
-    pub async fn prefetch(&self, current: &Item, single: bool) -> Option<Item> {
+    pub async fn prefetch(
+        &self,
+        current: &Item,
+        single: bool,
+        excluded: &HashSet<String>,
+    ) -> Option<Item> {
         self.video_cache.clear_prepared();
         let items = self.feed().await?;
-        let next = self.select(&items, Some(current), single, false, &HashSet::new())?;
+        let next = self.select(&items, Some(current), single, false, excluded)?;
         if next.video() {
             self.prefetch_video(&next.link).await?;
         } else {

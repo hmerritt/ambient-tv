@@ -1,1 +1,4 @@
-<resources><string name="app_name">Ambient TV</string></resources>
+<resources>
+    <string name="app_name">Ambient TV</string>
+    <string name="scene_controls">%1$s. Select once to show controls, then select again to skip.</string>
+</resources>

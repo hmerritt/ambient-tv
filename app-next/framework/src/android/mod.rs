@@ -1,5 +1,5 @@
 //! NativeActivity and SurfaceHolder callbacks both feed the same session loop.
-use crate::{render::Canvas, Event, Wait};
+use crate::{render::Canvas, Event, SurfaceRetry, Wait};
 pub use jni;
 use jni::{
     objects::{GlobalRef, JObject},
@@ -167,11 +167,14 @@ impl Session {
                 let mut wait = Wait::Idle;
                 let mut dirty = false;
                 let mut window: *mut ANativeWindow = ptr::null_mut();
+                let mut retry = SurfaceRetry::default();
                 let mut submitted = 0u64;
                 loop {
                     let now = start.elapsed().as_millis() as u64;
                     let timeout = if !active {
-                        -1
+                        retry
+                            .wait(resumed && focused && !window.is_null())
+                            .timeout(now)
                     } else if dirty {
                         0
                     } else {
@@ -207,10 +210,12 @@ impl Session {
                                 }
                                 drop(canvas.take());
                                 window = addr as _;
+                                retry = SurfaceRetry::default();
                                 if !window.is_null() {
                                     canvas = Canvas::new(window, ctx.clone());
                                     if canvas.is_none() {
                                         log("Failed to initialize graphics");
+                                        retry.failed(now);
                                     }
                                 }
                             }
@@ -251,6 +256,24 @@ impl Session {
                             let _ = done.send(());
                         }
                     }
+                    // Drain lifecycle messages first: a destroyed window cannot
+                    // be accessed after acknowledging the UI thread's detach.
+                    if canvas.is_none()
+                        && retry
+                            .wait(resumed && focused && !window.is_null())
+                            .timeout(now)
+                            == 0
+                    {
+                        canvas = Canvas::new(window, ctx.clone());
+                        if canvas.is_some() {
+                            active = true;
+                            app.event(Event::Active(true), now);
+                            dirty = true;
+                            log("Graphics restored");
+                        } else {
+                            retry.failed(now);
+                        }
+                    }
                     if result == 1 && !queue.is_null() {
                         dirty |= input(queue, active, &mut *app, now);
                     }
@@ -277,6 +300,9 @@ impl Session {
                             app.event(Event::Active(false), now);
                             active = false;
                             canvas = None;
+                            retry.failed(now);
+                        } else {
+                            retry = SurfaceRetry::default();
                         }
                     }
                 }

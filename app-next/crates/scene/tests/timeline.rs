@@ -1,6 +1,80 @@
 use runtime_core::{Draw, Rect};
 use scene::*;
 #[test]
+fn permission_prompt_does_not_consume_startup_deadline() {
+    let mut t = Timeline::new(120);
+    t.begin(0);
+    t.activate(18_000);
+    assert_eq!(t.deadline, 33_000);
+    t.show(18_001);
+    assert_eq!(t.blend(18_001), 1.);
+    t.suspend();
+    t.activate(40_000);
+    assert_eq!(t.deadline, NEVER);
+    assert_eq!(t.rotate, 0);
+}
+
+#[test]
+fn unavailable_clip_cannot_starve_good_videos() {
+    let items = ["a.jpg", "b.jpg", "good.mp4", "bad.mp4"].map(|name| data::Item {
+        link: name.to_owned(),
+        ..Default::default()
+    });
+    let mut history = data::History::default();
+    for i in [2, 0, 1] {
+        history.record(&items, &items[i]);
+    }
+    let mut recovery = Recovery::default();
+    recovery.exclude("bad.mp4", 100);
+    assert!(recovery.can_retry(&items, Some(&items[1])));
+    history.record(&items[..3], &items[0]);
+    let mut current = &items[0];
+    let mut videos = 0;
+    for n in 1..=8 {
+        recovery.begin_rotation(4000 * n);
+        current = history
+            .choose(&items, Some(current), false, false, &recovery.excluded(), 0)
+            .unwrap();
+        assert_ne!(current.link, "bad.mp4");
+        videos += current.video() as usize;
+        history.record(&items[..3], current);
+    }
+    assert!(videos >= 2);
+    recovery.begin_rotation(300_100);
+    assert!(recovery.available(&items[3]));
+}
+
+#[test]
+fn recovery_bounds_retries_without_locking_out_an_entire_feed() {
+    let items = ["a", "b", "c", "d", "e"].map(|s| data::Item {
+        link: s.into(),
+        ..Default::default()
+    });
+    let mut recovery = Recovery::default();
+    for item in &items[..4] {
+        recovery.exclude(&item.link, 0);
+    }
+    assert!(!recovery.can_retry(&items, None));
+    recovery.begin_rotation(5000);
+    assert!(recovery.can_retry(&items, None));
+    assert!(!recovery.can_retry(&items, Some(&items[4])));
+    recovery.exclude("e", 5000);
+    recovery.retry_if_exhausted(&items);
+    assert!(recovery.excluded().is_empty());
+}
+#[test]
+fn window_replacement_preserves_the_first_offline_retry() {
+    let mut t = Timeline::new(120);
+    t.fail(10);
+    t.suspend();
+    t.begin(1100);
+    t.fail(1150);
+    assert_eq!(t.rotate, 6150);
+    t.begin(6150);
+    t.fail(6200);
+    assert_eq!(t.rotate, 126200);
+}
+#[test]
 fn deadline_retry_then_interval() {
     let mut t = Timeline::new(120);
     t.begin(10);
