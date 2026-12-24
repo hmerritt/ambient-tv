@@ -2,7 +2,43 @@
 
 Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
 
+## First frame at full opacity on the POCO X7 Pro
+
+On 24 December 2026, the POCO X7 Pro displayed the prepared asset at full opacity on the first app frame in **all 24 cold starts**. Both builds had disk prefetch. The comparison used e50c3db with its 500 ms opening fade and the new startup path. [Individual display timings and frame counts](benchmarks/poco-x7-pro/instant-start.json) include the empty-cache launches separately as pair 0.
+
+| Median time from launch | Photo before | Photo now | Video before | Video now |
+| --- | ---: | ---: | ---: | ---: |
+| Asset selected | 259 ms | 141 ms | 263 ms | 140 ms |
+| Media ready | 330 ms | 243 ms | 390 ms | 342 ms |
+| Displayed at 10% opacity | 464 ms | 272 ms | 529 ms | 370 ms |
+| Fully displayed | 866 ms | 272 ms | 932 ms | 370 ms |
+
+The new build saved **594 ms (69%) for photos** and **561 ms (60%) for videos** at full opacity. Selection now runs while Android prepares graphics. On the new build the first frames reaching 1%, 10%, 50% and 100% opacity had the same display timestamp. The renderer submitted zero empty or title frames on those launches. Android WindowManager logged a splash surface on 24 of 24 baseline launches and zero of 24 new launches. Other launchers and system animations can behave differently.
+
+The test used 16 distinct photos and 8 distinct videos from the 226-item live feed over Wi-Fi, with no artificial delay. Both optimized arm64 builds ran OpenGL ES on Android 17 with weather and analytics disabled. The runner alternated order, force-stopped each test process and retained its storage. It verified a completed prefetch and matching URL fingerprints in each pair. Timing started immediately before the device launch command and used EGL display timestamps for presentation. These medians exclude cache misses and the first installation launch.
+
+The new build drew the title on its initial uncached launch. A separate on-device check skipped to the next prepared asset and resumed that same asset after Home without rendering an empty frame or title. The scene tests check the three-second crossfade between assets, skip timing and immediate display after a retry or resume.
+
 ## Disk prefetch and cold launch
+
+### POCO X7 Pro with the live feed
+
+On 24 December 2026, the POCO X7 Pro (Android 17, API 37) opened the same 16 photos and 8 videos in both builds over Wi-Fi. The prefetch build reached 10% opacity sooner in **all 24 pairs**. Median launch time to that point fell by **274 ms for photos** and **329 ms for videos**.
+
+| Median time from launch | Photo before | Photo with prefetch | Video before | Video with prefetch |
+| --- | ---: | ---: | ---: | ---: |
+| Media ready | 578 ms | 300 ms | 694 ms | 364 ms |
+| Displayed at 10% opacity | 708 ms | 434 ms | 831 ms | 502 ms |
+| Displayed at 50% opacity | 866 ms | 592 ms | 989 ms | 652 ms |
+| Fully displayed | 1,115 ms | 841 ms | 1,238 ms | 905 ms |
+
+The app took about 240–250 ms to select the asset in both builds. The median interval from selection to readiness fell from 330 to 49 ms for photos and from 430 to 130 ms for videos. Both builds kept the 500 ms opening fade.
+
+The phone fetched the 226-item feed directly, without an artificial delay. Two isolated, optimized arm64 builds (5560d78 and e50c3db) used OpenGL ES with weather and analytics off. Test instrumentation made random picks repeatable, checked matching URLs and recorded Android EGL display timestamps during the fade. Each measurement started at a device log marker immediately before `am start -W`. Android reported every launch as cold. The test alternated launch order, stopped each process between trials and retained app storage.
+
+These results measure a completed prefetch. Each launch used a distinct asset per build, and every measured launch on e50c3db used the previous session’s prepared file or video ranges. Median preparation time after the previous asset became ready was 261 ms for photos and 741 ms for videos. The test allowed preparation to finish before stopping the app. The [individual timings](benchmarks/poco-x7-pro/live-prefetch.json) include the two initial launches with empty caches as pair 0, excluded from the medians. Network and CDN conditions can change between runs.
+
+### Android TV emulator with a delayed server
 
 On 24 December 2026, an API 24 x86 Android TV emulator ran five alternating pairs per media type. Both release-optimized benchmark builds used OpenGL ES, a two-item playlist and the same 500 ms fade. Each pair started from empty test storage. After the first item appeared and the candidate finished prefetching, the runner stopped the process and relaunched it with a 600 ms delay on every server response. The two URLs serve identical content under distinct cache keys.
 
@@ -46,7 +82,7 @@ On the final API 24 TV emulator run, delaying the 4 MiB range by 3.2 seconds for
 
 ## POCO X7 Pro
 
-These historical measurements used the original three-second opening fade and screenshot polling. The current Rust app fades in its first background over 500 ms. Use the [paired video benchmark](#paired-video-benchmark) below for decoder timing and memory categories.
+These historical measurements used the original three-second opening fade and screenshot polling. The current Rust app displays its first background at full opacity. Use the [paired video benchmark](#paired-video-benchmark) below for decoder timing and memory categories.
 
 The physical device reported model 2412DPC0AG, API 37, Mali-G720 MC7, 2712 × 1220 in landscape and 520 dpi. Android reported thermal status 0 before and after. The phone stayed at its existing display settings. The comparison used the same synthetic 960 × 540 H.264 video at 24 fps, captions and clock, served through localhost. Both caches were warmed. Each iteration force-stopped only the test process, launched it from cold, then sampled after the fade. Order alternated across five pairs. See [raw samples](evidence/poco.json).
 

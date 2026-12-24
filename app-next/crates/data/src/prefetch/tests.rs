@@ -86,6 +86,31 @@ impl Drop for Fixture {
     }
 }
 
+#[test]
+fn startup_title_is_once_per_install_even_without_a_successful_download() {
+    let f = Fixture::new(&["first.jpg"]);
+    fs::remove_file(&f.store.history).unwrap();
+    assert!(f.store.take_startup_title());
+    assert!(!f.restart().take_startup_title());
+    fs::remove_dir_all(&f.store.cache).unwrap();
+    let files = f.dir.to_str().unwrap();
+    let other_feed = Store::new(Config::default(), files, files);
+    assert!(!other_feed.take_startup_title());
+}
+
+#[test]
+fn upgraded_or_cached_install_skips_the_title_without_a_marker() {
+    let f = Fixture::new(&["first.jpg"]);
+    assert!(!f.store.take_startup_title());
+
+    let f = Fixture::new(&["first.jpg"]);
+    fs::remove_file(&f.store.history).unwrap();
+    fs::write(f.store.photo_path(&f.items[0].link), b"photo").unwrap();
+    assert!(!f.store.take_startup_title());
+    f.store.invalidate(&f.items[0].link);
+    assert!(!f.restart().take_startup_title());
+}
+
 fn request(listener: &TcpListener, path: &str) -> (TcpStream, String) {
     listener.set_nonblocking(true).unwrap();
     let deadline = Instant::now() + Duration::from_secs(3);

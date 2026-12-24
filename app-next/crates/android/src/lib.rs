@@ -50,6 +50,7 @@ struct Ambient {
     prefetch: Option<JoinHandle<()>>,
     forecast: Option<JoinHandle<()>>,
     single: bool,
+    show_title: bool,
     clock: String,
     minute: u64,
     weather: Option<Weather>,
@@ -71,8 +72,8 @@ fn create(ctx: Context) -> Box<dyn App> {
         "Session launcher"
     });
 
-    store.cfg.event("pageview");
-    Box::new(Ambient {
+    let show_title = store.take_startup_title();
+    let mut app = Box::new(Ambient {
         ctx,
         store,
         time,
@@ -90,6 +91,7 @@ fn create(ctx: Context) -> Box<dyn App> {
         prefetch: None,
         forecast: None,
         single,
+        show_title,
         clock: String::new(),
         minute: 0,
         weather: None,
@@ -98,9 +100,20 @@ fn create(ctx: Context) -> Box<dyn App> {
         started: 0,
         usage: 0,
         elapsed: 0,
-    })
+    });
+    // Select the asset and start decoding while Android creates the surface and GPU context.
+    app.load(None, 0, false);
+    app.store.cfg.event("pageview");
+    app
 }
 runtime_core::android_app!(create);
+
+impl Drop for Ambient {
+    fn drop(&mut self) {
+        // The session may end before its first surface ever becomes active.
+        self.cancel();
+    }
+}
 
 impl Ambient {
     fn cancel(&mut self) {
@@ -112,7 +125,7 @@ impl Ambient {
             job.abort()
         }
     }
-    fn load(&mut self, c: &Canvas, now: u64, photos_only: bool) {
+    fn load(&mut self, c: Option<&Canvas>, now: u64, photos_only: bool) {
         self.cancel();
         let id = self.next;
         let ctx = self.ctx.clone();
@@ -122,7 +135,7 @@ impl Ambient {
         let single = self.single;
         let excluded = self.excluded.clone();
         let resume = self.resume.take();
-        let (w, h) = (c.width as i32, c.height as i32);
+        let (w, h) = c.map_or((0, 0), |c| (c.width as i32, c.height as i32));
         self.time.begin(now);
         self.work = Some(runtime().spawn(async move {
             let (items, item) = store
@@ -166,6 +179,7 @@ impl Ambient {
         }));
     }
     fn display(&mut self, layer: Layer, now: u64) {
+        self.show_title = false;
         let store = self.store.clone();
         let items = self.items.clone();
         let item = layer.item.clone();
@@ -211,7 +225,7 @@ impl Ambient {
             // The second codec may be unsupported despite driver capability reports.
             self.single = true;
             log("Retrying with one decoder");
-            self.load(c, now, false);
+            self.load(Some(c), now, false);
         } else {
             self.excluded.insert(layer.item.link);
             if self
@@ -219,7 +233,7 @@ impl Ambient {
                 .iter()
                 .any(|i| !i.video() && !self.excluded.contains(&i.link))
             {
-                self.load(c, now, true)
+                self.load(Some(c), now, true)
             } else {
                 self.fail(c, now)
             }
@@ -243,7 +257,7 @@ impl Ambient {
                 self.excluded.insert(layer.item.link.clone());
                 self.store.invalidate(&layer.item.link);
                 if self.excluded.len() < self.items.len() && self.excluded.len() < 4 {
-                    self.load(c, now, false)
+                    self.load(Some(c), now, false)
                 } else {
                     self.fail(c, now)
                 }
@@ -318,7 +332,7 @@ impl Ambient {
                 c.remove(p.id)
             }
             self.excluded.clear();
-            self.load(c, now, false)
+            self.load(Some(c), now, false)
         }
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
@@ -345,6 +359,8 @@ impl Ambient {
                 Status::Failed => self.video_error(c, now, p),
             }
         }
+    }
+    fn update_overlay(&mut self, now: u64) {
         if now >= self.minute {
             self.clock = self.ctx.string("clock");
             self.minute = now + 60000 - data::millis() % 60000;
@@ -386,6 +402,7 @@ impl App for Ambient {
                 self.weather_due = 0;
             }
             Event::Active(false) => {
+                self.show_title = false;
                 self.elapsed += now - self.started;
                 self.epoch += 1;
                 self.cancel();
@@ -415,6 +432,14 @@ impl App for Ambient {
     }
     fn draw(&mut self, c: &mut Canvas, now: u64) -> Wait {
         self.update(c, now);
+        // Keep the previous window/buffer until the first asset can cover it. A
+        // slow network miss must still yield a responsive window within a second.
+        if self.current.is_none() && !self.show_title && now < self.started + 1000 {
+            return Wait::DeferUntil(self.started + 1000);
+        }
+        if self.time.overlay != now {
+            self.update_overlay(now);
+        }
         c.clear(0xffffff);
         let screen = c.screen();
         if let Some(old) = &self.old {
@@ -436,7 +461,7 @@ impl App for Ambient {
             clock: &self.clock,
             weather: self.weather.as_ref().map(|w| (w, self.weather_at)),
             credits: self.current.as_ref().map(|l| &l.credits),
-            title: &self.store.cfg.title,
+            title: self.show_title.then_some(self.store.cfg.title.as_str()),
         };
         overlay.draw(c, &self.time, now);
         let next = self

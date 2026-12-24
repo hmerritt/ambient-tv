@@ -14,6 +14,27 @@ struct Prepared {
 }
 
 impl Store {
+    /// Claim the loading title once per installation, across feeds and surfaces.
+    /// This lives alongside history in noBackupFilesDir, outside the evictable cache.
+    pub fn take_startup_title(&self) -> bool {
+        let Some(files) = self.history.parent() else {
+            return false;
+        };
+        if std::fs::File::create_new(files.join("startup-seen")).is_err() {
+            return false;
+        }
+        // Migrate installs that already played media before the marker existed.
+        let played = std::fs::read_dir(files).is_ok_and(|entries| {
+            entries
+                .flatten()
+                .any(|entry| entry.file_name().to_string_lossy().starts_with("seen-v2-"))
+        });
+        !played
+            && !self
+                .cached_feed()
+                .is_some_and(|feed| feed.value.iter().any(|i| self.ready(i)))
+    }
+
     pub(super) fn history(&self) -> History {
         read(&self.history).unwrap_or_default()
     }

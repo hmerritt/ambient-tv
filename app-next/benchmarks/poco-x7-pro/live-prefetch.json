@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-24",
+  "device": "POCO X7 Pro (2412DPC0AG), Android 17 / API 37, arm64-v8a, 2712 x 1220",
+  "builds": {
+    "before": "5560d78ddd0041b2d899ef080f58bd0285d79971",
+    "after": "e50c3dba91003f8d9dde9e12cec6e37e00e8444e"
+  },
+  "workload": "Release-optimized benchmark variants, GLES, 500 ms opening fade. Live feed over Wi-Fi, 207 photos and 19 MP4s. Weather and analytics disabled. No artificial delay.",
+  "selection": "For each new selection, rank eligible URLs of the scheduled type in lexical order and use a seeded index. Preserve normal prepared-asset priority. Match URL fingerprints across the builds and against the previous successful prefetch. Each pair uses a distinct asset.",
+  "protocol": "Pair 0 is a separate empty-cache launch. Pairs 1-24 alternate launch order after force-stop, preserving app storage. All launches COLD. Allow prefetch to finish before force-stop. Each media selection succeeded on the first attempt.",
+  "timing": "Milliseconds from the device log marker immediately before am start -W. Activity is the separate Android TotalTime value. Pick is the selection log. Ready marks photo upload or the first video frame. Present fields are EGL display timestamps for the first presented frame at or above the indicated percentage opacity.",
+  "prepared_ms": "Time from the previous launch reaching Ready to completing prefetch of this asset, measured only on the after build. Excluded from launch time.",
+  "columns_ms": [
+    "activity",
+    "session",
+    "pick",
+    "ready",
+    "present_1pct",
+    "present_10pct",
+    "present_50pct",
+    "present_100pct"
+  ],
+  "pairs": [
+    {"pair": 0, "kind": "photo", "first": "before", "hit": false, "prepared_ms": null, "before": [225, 193.69, 473.45, 899.42, 967.32, 1033.86, 1183.42, 1441.13], "after": [186, 155.65, 399.18, 780.94, 850.34, 916.71, 1074.68, 1324.14]},
+    {"pair": 1, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 105.14, "before": [181, 168.83, 259.29, 1035.91, 1099.38, 1165.9, 1315.54, 1565.0], "after": [169, 155.33, 234.63, 321.02, 374.93, 449.76, 599.43, 848.88]},
+    {"pair": 2, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 301.07, "before": [225, 229.64, 305.49, 572.96, 623.16, 698.01, 855.97, 1105.43], "after": [168, 140.44, 220.26, 268.2, 338.33, 396.54, 554.52, 803.97]},
+    {"pair": 3, "kind": "video", "first": "after", "hit": true, "prepared_ms": 607.62, "before": [190, 174.8, 262.66, 739.19, 807.96, 874.42, 1032.47, 1281.9], "after": [174, 156.57, 241.64, 401.78, 468.82, 543.7, 693.37, 942.81]},
+    {"pair": 4, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 284.55, "before": [139, 118.47, 199.48, 463.77, 526.51, 593.05, 751.02, 1000.48], "after": [194, 175.89, 255.63, 296.04, 366.35, 432.87, 574.22, 831.97]},
+    {"pair": 5, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 578.26, "before": [172, 167.6, 235.49, 582.4, 651.04, 717.58, 875.53, 1124.98], "after": [162, 133.28, 212.89, 279.72, 350.06, 416.58, 566.25, 815.69]},
+    {"pair": 6, "kind": "video", "first": "before", "hit": true, "prepared_ms": 607.95, "before": [166, 162.47, 240.44, 624.01, 692.7, 759.19, 917.24, 1166.64], "after": [227, 216.63, 293.3, 424.16, 499.64, 566.13, 715.83, 965.27]},
+    {"pair": 7, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 327.72, "before": [158, 150.99, 224.81, 517.5, 578.83, 653.67, 803.32, 1052.92], "after": [177, 173.05, 244.76, 287.64, 350.67, 425.57, 575.13, 824.63]},
+    {"pair": 8, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 221.09, "before": [174, 165.04, 240.09, 513.37, 581.23, 647.76, 805.72, 1055.17], "after": [212, 180.33, 264.9, 327.22, 392.1, 458.6, 616.59, 866.02]},
+    {"pair": 9, "kind": "video", "first": "after", "hit": true, "prepared_ms": 723.14, "before": [166, 148.75, 224.64, 752.75, 822.52, 889.07, 1047.03, 1296.49], "after": [176, 154.02, 228.16, 369.75, 432.6, 507.39, 665.36, 914.85]},
+    {"pair": 10, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 310.94, "before": [202, 201.67, 276.97, 678.5, 752.05, 801.94, 951.63, 1201.09], "after": [214, 189.62, 276.88, 416.93, 455.59, 538.73, 688.37, 937.84]},
+    {"pair": 11, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 235.26, "before": [171, 147.08, 225.72, 610.23, 677.35, 743.86, 901.86, 1151.29], "after": [206, 188.48, 264.99, 346.07, 416.06, 482.58, 632.35, 890.0]},
+    {"pair": 12, "kind": "video", "first": "before", "hit": true, "prepared_ms": 802.2, "before": [229, 220.48, 297.22, 735.69, 806.57, 873.09, 1031.07, 1280.51], "after": [157, 138.18, 220.35, 361.71, 432.12, 498.58, 648.23, 905.99]},
+    {"pair": 13, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 192.38, "before": [164, 142.47, 222.08, 431.74, 493.31, 559.8, 717.81, 967.28], "after": [175, 155.74, 229.3, 266.86, 335.78, 402.3, 551.98, 801.42]},
+    {"pair": 14, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 180.74, "before": [185, 198.35, 272.5, 537.93, 606.7, 673.21, 831.18, 1080.64], "after": [206, 185.94, 266.49, 298.7, 366.82, 433.36, 591.42, 840.76]},
+    {"pair": 15, "kind": "video", "first": "after", "hit": true, "prepared_ms": 759.51, "before": [180, 161.56, 242.28, 587.71, 618.14, 693.28, 842.68, 1092.12], "after": [180, 150.57, 229.26, 347.55, 422.13, 488.67, 638.35, 887.79]},
+    {"pair": 16, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 333.69, "before": [215, 183.92, 287.69, 639.23, 697.22, 763.73, 913.41, 1162.87], "after": [188, 172.33, 243.65, 340.66, 380.56, 463.71, 613.45, 862.84]},
+    {"pair": 17, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 311.83, "before": [197, 170.2, 252.35, 799.83, 869.98, 936.49, 1086.15, 1335.61], "after": [195, 164.41, 249.71, 290.4, 355.74, 430.58, 580.25, 829.64]},
+    {"pair": 18, "kind": "video", "first": "before", "hit": true, "prepared_ms": 705.99, "before": [164, 157.56, 231.23, 651.93, 722.36, 788.93, 946.92, 1196.36], "after": [172, 158.86, 243.93, 357.21, 432.54, 499.06, 648.74, 898.2]},
+    {"pair": 19, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 190.14, "before": [183, 155.98, 229.36, 439.1, 503.09, 569.61, 727.59, 977.05], "after": [198, 196.21, 267.69, 309.23, 372.29, 438.83, 596.8, 846.23]},
+    {"pair": 20, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 297.85, "before": [221, 207.68, 291.45, 685.29, 755.81, 822.3, 971.97, 1221.42], "after": [160, 143.13, 218.15, 308.69, 378.33, 444.86, 594.52, 843.96]},
+    {"pair": 21, "kind": "video", "first": "after", "hit": true, "prepared_ms": 841.74, "before": [204, 188.21, 260.76, 642.33, 713.79, 780.32, 938.3, 1187.79], "after": [159, 147.18, 236.36, 366.11, 438.4, 504.92, 654.6, 904.06]},
+    {"pair": 22, "kind": "photo", "first": "before", "hit": true, "prepared_ms": 237.75, "before": [190, 185.09, 262.19, 664.29, 728.04, 802.87, 952.55, 1201.99], "after": [185, 165.76, 250.02, 299.76, 368.13, 434.65, 592.64, 842.09]},
+    {"pair": 23, "kind": "photo", "first": "after", "hit": true, "prepared_ms": 226.41, "before": [184, 154.24, 222.65, 535.13, 580.32, 663.47, 821.42, 1070.89], "after": [197, 186.16, 254.78, 299.72, 365.29, 431.82, 581.56, 830.92]},
+    {"pair": 24, "kind": "video", "first": "before", "hit": true, "prepared_ms": 814.12, "before": [166, 148.82, 221.24, 1108.21, 1179.85, 1246.4, 1396.05, 1653.83], "after": [155, 163.04, 238.72, 356.23, 427.81, 494.37, 644.11, 893.51]}
+  ]
+}

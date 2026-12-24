@@ -265,6 +265,9 @@ impl Session {
                         #[cfg(feature = "frame-stats")]
                         let sample = measurements.begin();
                         wait = app.draw(c, now);
+                        if matches!(wait, Wait::DeferUntil(_)) {
+                            continue;
+                        }
                         submitted += 1;
                         let ok = c.present();
                         #[cfg(feature = "frame-stats")]

@@ -21,13 +21,17 @@ pub enum Wait {
     Idle,
     Frame,
     Until(u64),
+    /// Skip this buffer swap. Wake on new input, an explicit redraw or the deadline.
+    DeferUntil(u64),
 }
 impl Wait {
     pub fn timeout(self, now: u64) -> i32 {
         match self {
             Self::Idle => -1,
             Self::Frame => 0,
-            Self::Until(t) => t.saturating_sub(now).min(i32::MAX as u64) as i32,
+            Self::Until(t) | Self::DeferUntil(t) => {
+                t.saturating_sub(now).min(i32::MAX as u64) as i32
+            }
         }
     }
 }
@@ -49,6 +53,8 @@ mod tests {
         assert_eq!(Wait::Idle.timeout(123), -1);
         assert_eq!(Wait::Until(500).timeout(420), 80);
         assert_eq!(Wait::Until(420).timeout(500), 0);
+        assert_eq!(Wait::DeferUntil(500).timeout(420), 80);
+        assert_eq!(Wait::DeferUntil(420).timeout(500), 0);
     }
     #[test]
     fn center_crop() {

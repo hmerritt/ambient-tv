@@ -21,13 +21,12 @@ fn fades_are_symmetric() {
     }
 }
 #[test]
-fn first_background_after_retry_or_resume_has_a_short_fade() {
+fn first_background_after_retry_or_resume_is_immediate() {
     let mut t = Timeline::new(120);
     t.fail(10);
     t.show(5010);
-    assert_eq!(t.blend(5010), 0.);
-    assert!((t.blend(5260) - 0.5).abs() < 0.001);
-    assert_eq!(t.finish, 5510);
+    assert_eq!(t.blend(5010), 1.);
+    assert_eq!(t.finish, 5010);
     assert_eq!(t.blend(5510), 1.);
     assert_eq!(t.rotate, 125010);
     t.show(125010);
@@ -36,7 +35,8 @@ fn first_background_after_retry_or_resume_has_a_short_fade() {
     assert_eq!(t.blend(128010), 1.);
     t.suspend();
     t.show(130000);
-    assert_eq!(t.finish, 130500);
+    assert_eq!(t.finish, 130000);
+    assert_eq!(t.blend(130000), 1.);
 }
 #[test]
 fn remote_skip_and_sleep() {
@@ -59,7 +59,7 @@ fn skip_during_blend() {
     let before = t.blend(200);
     assert!(t.press(200));
     assert_eq!(t.blend(200), before);
-    assert_eq!(t.finish, 350);
+    assert_eq!(t.finish, 0);
     assert_eq!(t.blend(350), 1.);
     t.show(500);
     let before = t.blend(800);
@@ -108,7 +108,7 @@ fn tv_overlay<'a>() -> Overlay<'a> {
         clock: "12:45",
         weather: None,
         credits: None,
-        title: "Ambient TV",
+        title: Some("Ambient TV"),
     }
 }
 #[test]
@@ -117,19 +117,26 @@ fn startup_title_stays_gone_across_reloads_and_resumes() {
     let has_title = |t: &Timeline, now| {
         let mut rec = Recording::default();
         view.draw(&mut rec, t, now);
-        rec.labels.iter().any(|(label, ..)| label == view.title)
+        rec.labels.iter().any(|(label, ..)| label == "Ambient TV")
     };
     let mut t = Timeline::new(120);
     t.begin(0);
     assert!(has_title(&t, 50));
+    let mut returning = tv_overlay();
+    returning.title = None;
+    let mut empty = Recording::default();
+    returning.draw(&mut empty, &t, 50);
+    assert!(empty.labels.is_empty());
     t.show(100);
-    assert!(has_title(&t, 350));
+    assert_eq!(t.blend(100), 1.);
+    assert!(!has_title(&t, 100));
+    assert!(!has_title(&t, 350));
     assert!(!has_title(&t, 600));
     t.suspend();
     t.begin(700);
     assert!(!has_title(&t, 710));
     t.show(800);
-    assert_eq!(t.finish, 1300);
+    assert_eq!(t.finish, 800);
     assert!(!has_title(&t, 1000));
     t.fail(2000);
     t.show(7000);
@@ -145,7 +152,7 @@ fn startup_title_stays_gone_across_reloads_and_resumes() {
     skipped.show(0);
     skipped.press(50);
     assert!(skipped.press(200));
-    assert!(has_title(&skipped, 250));
+    assert!(!has_title(&skipped, 250));
     assert!(!has_title(&skipped, 350));
 }
 #[test]
@@ -162,12 +169,13 @@ fn tv_layout() {
     assert_eq!(rec.labels[0], ("Ambient TV".into(), 30., (960., 540.)));
     t.show(10);
     let mut opening = Recording::default();
-    view.draw(&mut opening, &t, 260);
-    assert_eq!(opening.labels[0].0, "Ambient TV");
-    assert!((opening.opacity[0] - 0.5).abs() < 0.001);
+    view.draw(&mut opening, &t, 10);
+    assert!(opening.labels.is_empty());
+    assert!(opening.fills.is_empty());
     let mut opening = Recording::default();
     view.draw(&mut opening, &t, 510);
     assert_eq!(opening.labels[0].0, "12:45");
+    assert!((opening.opacity[0] - fade(510, 10, FADE) * 0.9).abs() < 0.001);
     t.press(3000);
     view.credits = Some(&credit);
     view.draw(&mut rec, &t, 5000);

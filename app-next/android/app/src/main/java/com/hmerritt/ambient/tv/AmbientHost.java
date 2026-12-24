@@ -17,6 +17,15 @@ public final class AmbientHost extends Host {
     public Clip createVideo(int id, long token) {
         return new Clip(id, token);
     }
+    @Override public android.graphics.Bitmap photo(String path, int width, int height) throws IOException {
+        // On launch the decoder can run before there is a native window to measure.
+        if (width == 0 || height == 0) {
+            android.util.DisplayMetrics size = context.getResources().getDisplayMetrics();
+            width = size.widthPixels;
+            height = size.heightPixels;
+        }
+        return super.photo(path, width, height);
+    }
     private String option(String name) {
         if ("benchmark".equals(BuildConfig.BUILD_TYPE) && context instanceof Activity) {
             return ((Activity)context).getIntent().getStringExtra(name);

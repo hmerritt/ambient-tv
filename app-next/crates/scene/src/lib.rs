@@ -1,7 +1,6 @@
 //! Display-independent slideshow timing and layout, in monotonic milliseconds.
 use data::{Item, Weather};
 use runtime_core::Rect;
-pub const INITIAL_FADE: u64 = 500;
 pub const FADE: u64 = 3000;
 pub const TIMEOUT: u64 = 15000;
 pub const NEVER: u64 = u64::MAX;
@@ -34,12 +33,9 @@ pub struct Timeline {
     pub overlay: u64,
     pub since: u64,
     pub finish: u64,
-    // Keep the original curve when a skip moves the finish time forward.
-    duration: u64,
     interval: u64,
     controls: u64,
     last_skip: Option<u64>,
-    fading_title: bool,
 }
 impl Timeline {
     pub fn new(seconds: u64) -> Self {
@@ -49,7 +45,6 @@ impl Timeline {
             overlay: NEVER,
             since: NEVER,
             finish: 0,
-            duration: INITIAL_FADE,
             interval: if seconds == 0 {
                 120000
             } else {
@@ -57,7 +52,6 @@ impl Timeline {
             },
             controls: NEVER,
             last_skip: None,
-            fading_title: false,
         }
     }
     pub fn suspend(&mut self) {
@@ -65,7 +59,6 @@ impl Timeline {
         self.deadline = NEVER;
         // The host releases both backgrounds when it loses its surface.
         self.since = NEVER;
-        self.fading_title = false;
         self.finish = 0;
         self.rotate = 0;
     }
@@ -74,18 +67,12 @@ impl Timeline {
         self.deadline = now + TIMEOUT
     }
     pub fn show(&mut self, now: u64) {
-        // The overlay starts once per session. Media can fade in again after a resume.
-        self.fading_title = self.overlay == NEVER;
-        if self.fading_title {
+        // Only crossfade when the previous background is still on the surface.
+        self.finish = if self.since == NEVER { now } else { now + FADE };
+        if self.overlay == NEVER {
             self.overlay = now
         }
-        self.duration = if self.since == NEVER {
-            INITIAL_FADE
-        } else {
-            FADE
-        };
         self.since = now;
-        self.finish = now + self.duration;
         self.later(now);
     }
     pub fn later(&mut self, now: u64) {
@@ -124,11 +111,11 @@ impl Timeline {
         if now >= self.finish {
             return 1.;
         }
-        if self.finish >= self.since + self.duration {
-            return fade(now, self.since, self.duration);
+        if self.finish >= self.since + FADE {
+            return fade(now, self.since, FADE);
         }
         let cut = self.finish.saturating_sub(150);
-        let base = fade(cut, self.since, self.duration);
+        let base = fade(cut, self.since, FADE);
         base + (1. - base) * fade(now, cut, 150)
     }
     pub fn next(&self, now: u64) -> u64 {
@@ -192,26 +179,28 @@ pub struct Overlay<'a> {
     pub clock: &'a str,
     pub weather: Option<(&'a Weather, u64)>,
     pub credits: Option<&'a Credits>,
-    pub title: &'a str,
+    pub title: Option<&'a str>,
 }
 impl Overlay<'_> {
     pub fn draw(&self, c: &mut impl runtime_core::Draw, t: &Timeline, now: u64) {
         let Rect(_, _, w, h) = self.screen;
         let (d, s) = (self.dp, self.sp);
         let white = 0xffffff;
-        let loading = t.overlay == NEVER;
-        if loading || (t.fading_title && now < t.finish) {
+        if t.overlay == NEVER {
+            let Some(title) = self.title else { return };
             c.text(
-                self.title,
+                title,
                 15. * s,
                 w,
                 (w / 2., h / 2.),
                 (0.5, 0.5),
                 0x444444,
-                if loading { 1. } else { 1. - t.blend(now) },
+                1.,
             );
+            return;
         }
-        if t.overlay == NEVER {
+        // Avoid rasterizing and uploading invisible labels on the first frame.
+        if now == t.overlay {
             return;
         }
         let alpha = fade(now, t.overlay, FADE);
@@ -240,7 +229,7 @@ impl Overlay<'_> {
                 a * 0.9,
             );
         }
-        if let Some(credits) = self.credits {
+        if let Some(credits) = self.credits.filter(|_| now > t.since + 1364) {
             let a = fade(now, t.since + 1364, FADE) * alpha * 0.8;
             let (x, mut y) = (55. * d, h - 45. * d);
             if !credits.by.is_empty() {
