@@ -2,6 +2,21 @@
 
 Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
 
+## Production video playback
+
+On 24 December 2026, the POCO X7 Pro ran the release-optimized OpenGL ES benchmark variant with `frame-stats`. A local one-item feed selected each production MP4. The phone streamed the original URL with a cold cache. Each run lasted about 12 seconds. The table uses the last five seconds of unique SurfaceFlinger presentation timestamps, after the overlay finished animating. It includes every gap in that window. A burst of presentations after a pause can raise the average rate even while motion looks jerky.
+
+| Source | Build | Presentations/s | p95 gap | Longest gap | Gaps over 60 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 3840 × 2160 HEVC, 25 fps | Before | 26.25 | 149.67 ms | 606.97 ms | 15 |
+| 3840 × 2160 HEVC, 25 fps | With read-ahead and pacing | 25.01 | 41.75 ms | 49.79 ms | 0 |
+| 2560 × 1440 HEVC, 29.97 fps | With read-ahead and pacing | 29.97 | 41.51 ms | 41.66 ms | 0 |
+| 2400 × 1200 H.264, 24 fps | With read-ahead and pacing | 23.97 | 49.82 ms | 50.01 ms | 0 |
+
+The original 4K run also logged 34 MediaCodec render gaps of at least 100 ms. None appeared in the three updated runs. All three released the decoder on Home. These are single runs on one phone. Network conditions varied and the compositor can present the same video image more than once.
+
+An API 24 Android TV emulator also played a ten-second 960 × 540 H.264 clip at 25 fps and 8.3 Mbit/s. The loopback server delayed each range by 150 ms and the range at 4 MiB by 600 ms. From 4.6 to 27 seconds after video readiness, the app averaged 25.09 draws/s across two loop boundaries. The p95 draw interval was 54 ms and the maximum was 61 ms. This measures app draws on the emulator. Physical TV playback still needs verification.
+
 ## POCO X7 Pro
 
 These historical measurements used the original three-second opening fade and screenshot polling. The current Rust app fades in its first background over 500 ms. Use the [paired video benchmark](#paired-video-benchmark) below for decoder timing and memory categories.

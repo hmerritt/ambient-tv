@@ -145,7 +145,8 @@ impl Worker {
         if cfg.0 != 0 || AMediaCodec_start(codec).0 != 0 {
             return None;
         }
-        let mut epoch = None;
+        let start = Instant::now();
+        let mut clock = crate::playback::PlaybackClock::default();
         let mut eof = false;
         let mut output = false;
         let mut first_frame = true;
@@ -202,19 +203,13 @@ impl Worker {
             let show = info.size > 0;
             if show {
                 // Timestamp the first decoded picture before pacing or surface handoff.
-                // Unlike the playback epoch, this marker must not reset on loop.
+                // This marker must not reset on loop.
                 if first_frame && info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG == 0 {
                     log("First decoded video frame");
                     first_frame = false;
                 }
-                let (start, base) = *epoch.get_or_insert((Instant::now(), info.presentationTimeUs));
-                let delay = Duration::from_micros(
-                    info.presentationTimeUs.saturating_sub(base).max(0) as u64,
-                );
-                if delay > start.elapsed() + Duration::from_secs(15) {
-                    return None;
-                }
-                while let Some(left) = delay.checked_sub(start.elapsed()) {
+                let deadline = clock.schedule(info.presentationTimeUs, start.elapsed())?;
+                while let Some(left) = deadline.checked_sub(start.elapsed()) {
                     if self.stop.load(Acquire) {
                         return Some(());
                     }
@@ -232,7 +227,7 @@ impl Worker {
                 }
                 self.call("rewind")?;
                 eof = false;
-                epoch = None;
+                clock.rewind();
                 output = false;
             }
         }

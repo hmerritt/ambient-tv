@@ -3,6 +3,8 @@
 pub mod android;
 #[cfg(all(target_os = "android", feature = "media-codec"))]
 pub mod media;
+#[cfg(any(test, all(target_os = "android", feature = "media-codec")))]
+mod playback;
 #[cfg(target_os = "android")]
 pub mod render;
 #[derive(Clone, Copy, Debug, PartialEq)]
