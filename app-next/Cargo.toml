@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/scene","crates/data","crates/android"]
+members = ["crates/scene", "crates/data", "crates/android", "crates/application", "crates/apple"]
 exclude = ["framework"]
 
 [profile.release]

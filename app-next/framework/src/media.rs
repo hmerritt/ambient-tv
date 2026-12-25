@@ -38,13 +38,7 @@ fn notify(token: i64) {
     }
 }
 
-#[derive(PartialEq, Eq, Debug)]
-pub enum Status {
-    Waiting,
-    Playing,
-    CodecUnavailable,
-    Failed,
-}
+pub use crate::backend::Status;
 struct Decoder(*mut AMediaCodec);
 impl Drop for Decoder {
     fn drop(&mut self) {

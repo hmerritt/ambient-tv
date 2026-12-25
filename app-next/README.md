@@ -1,10 +1,18 @@
-# Ambient TV for Android
+# Ambient TV Next
 
-This is the standalone Android rewrite alongside the original app. It targets API 24 and later on TV, phone and tablet. The launcher extends NativeActivity. The system screensaver owns a separate noninteractive SurfaceView. Both load libambient_tv.so. There is no React Native, Expo, Metro, Hermes or ExoPlayer dependency.
+Ambient TV Next is a standalone Rust app for Android, macOS and iPhone. All three use the same playback controller, feed, caches and scene layout.
+
+## Mac and iPhone
+
+Run `./apple/demo.command` on a Mac to try synthetic photos and video without credentials. For an iPhone, open [AmbientTV.xcodeproj](apple/AmbientTV.xcodeproj) and choose **Ambient TV iPhone**. The [Apple setup guide](apple/README.md) covers dependencies, the simulator, device signing and production feeds.
+
+## Android
+
+Android targets API 24 and later on TV, phone and tablet. The launcher extends NativeActivity. The system screensaver owns a separate noninteractive SurfaceView. Both load libambient_tv.so. There is no React Native, Expo, Metro, Hermes or ExoPlayer dependency.
 
 [Framework and starter guide](framework/README.md) · [Verification and measurements](TESTING.md) · [Vulkan vs OpenGL ES on POCO X7 Pro](VULKAN.md)
 
-## Run locally
+### Run locally on Android
 
 Use JDK 17, the Android SDK with platform and build tools 37, NDK 29.0.14206865, rustup and cargo-ndk. Set ANDROID_HOME and make adb available. The Gradle wrapper uses Gradle 9.6.0 and AGP 9.5.0. The toolchain files request Rust 1.94.0 for arm64-v8a, armeabi-v7a, x86 and x86_64. Run from this directory in PowerShell.
 
@@ -30,12 +38,13 @@ The import step is optional and runs once. It reads literal settings from the ex
 | analytics | Off by default. To opt in provide an object with endpoint and domain for Plausible. |
 | decoders | Set to 1 to force one decoder, otherwise allow overlapping playback and fall back on allocation failure. |
 
-Local configuration is ignored by Git. Android packages embed its contents as an asset. Never treat an API key in an APK as confidential. Use restricted client credentials or a server proxy before distribution. The optional `-PambientConfig=fixture` and `-PambientConfig=benchmark` profiles use only synthetic local media.
+Local configuration is ignored by Git. The Android and Apple builds embed the selected configuration. Never treat bundled API keys as confidential. Use restricted client credentials or a server proxy before distribution. The optional `-PambientConfig=fixture` and `-PambientConfig=benchmark` profiles use only synthetic local media.
 
 ## Design
 
 - [framework/](framework/) owns the NativeActivity callback table, thread and surface lifecycle, events, redraws and timers, OpenGL ES 2 (default), optional direct Vulkan 1.1 rendering, text/image upload and the optional NDK MediaCodec player. Video uses a Java MediaExtractor with a Rust-backed MediaDataSource. OpenGL ES uses SurfaceTexture callbacks. Vulkan imports private decoder images via AHardwareBuffer. Decoded pictures never pass through a CPU RGBA conversion.
-- [crates/android/](crates/android/) owns the final cdylib and connects each surface to independent scene state. It cancels pending work on blur, checks completion IDs, and admits a new layer only after photo upload or first video frame. Media and weather work runs off the GL thread.
+- [crates/application/](crates/application/) owns each session. It cancels pending work on suspension, checks completion IDs and admits a new layer only after photo upload or the first video frame. The [Android adapter](crates/android/) supplies the launcher and dream services.
+- The [Apple adapter](crates/apple/) connects the controller to [the Apple runtime](framework/src/apple/). AppKit and UIKit handle input, window geometry and application state. Metal renders photos, AVFoundation video frames and Core Text labels. The AVFoundation resource loader reads the shared compressed video cache.
 - [crates/scene/](crates/scene/) owns the timeline, credit formatting, density-scaled layout and easing. The first photo or video appears at full opacity, including after a retry or resume. Transitions between assets still take three seconds. The clock and credits keep their own timing. A static photo sleeps until the next deadline, new input or explicit redraw. A playing video wakes the renderer when SurfaceTexture signals a frame.
 - The launcher and screensaver share a one-time loading title. Only a fresh installation without cached media shows it. The marker lives with playback history outside the cache, so clearing cached assets or switching feeds never restores the title. Selection and photo decoding start while Android sets up graphics. Returning sessions defer empty buffers until the asset is ready, with a one-second fallback to the white canvas for slow loads.
 - [crates/data/](crates/data/) owns parsing, selection, persistence, weather, analytics and streaming. The metadata caches last 24 hours for the server and two hours for RSS. Failed refreshes retain the last valid feed. Weather readings last four hours and retry after five minutes. Photo and compressed video stores each have a 128 MiB disk budget. A background task requests up to 1 MiB at a time and queues up to eight 256 KiB pages of compressed video per player. Playback can start with the first page. Seeking replaces the queue, except when probing the last page for the MP4 index.

@@ -1,0 +1,675 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1DA656DD8A0F274FAF437586 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 566E12EA1D9119DF76011251 /* Assets.xcassets */; };
+		222EEB9193E3393EE1D1FF16 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = F589E75E38AFFD49B3E62B23 /* main.c */; };
+		6400292834D02BA4032F0016 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C1CD9B2C08D14B7268AD23F /* Cocoa.framework */; };
+		A98486156949E42FE829BA89 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3337745D9D9FF7C00AAA1FD7 /* Foundation.framework */; };
+		D074D9DDB73F5BBCE467BF29 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = F589E75E38AFFD49B3E62B23 /* main.c */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		08D6A7EBA91726AE30DBA7A0 /* iPhone.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = iPhone.plist; sourceTree = "<group>"; };
+		2E017D139FA59758407755EE /* resources.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = resources.sh; sourceTree = "<group>"; };
+		3337745D9D9FF7C00AAA1FD7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		3AE813DAD595CAA8B0FA0019 /* xcode.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = xcode.sh; sourceTree = "<group>"; };
+		566E12EA1D9119DF76011251 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5C1CD9B2C08D14B7268AD23F /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		9A1AFF34ECA222A45DAFAA3E /* mac.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = mac.sh; sourceTree = "<group>"; };
+		BADD63D6A75BEAF79F9DE0ED /* Ambient TV Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ambient TV Mac.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D2412054D8D9809D34C5ED80 /* Ambient TV iPhone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Ambient TV iPhone.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		EF920B64AA9456744AAB653B /* Mac.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Mac.plist; sourceTree = "<group>"; };
+		F589E75E38AFFD49B3E62B23 /* main.c */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6F9AB712D67909E553C2E83B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6400292834D02BA4032F0016 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BC06E30915CA3371FC028BAB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A98486156949E42FE829BA89 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1844F74109DFB5826E783068 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BADD63D6A75BEAF79F9DE0ED /* Ambient TV Mac.app */,
+				D2412054D8D9809D34C5ED80 /* Ambient TV iPhone.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		200665F731270AB33DACE499 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				3337745D9D9FF7C00AAA1FD7 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		2FDBCBF746ED97314D64206A = {
+			isa = PBXGroup;
+			children = (
+				1844F74109DFB5826E783068 /* Products */,
+				314B6DC21FEA3C78693DC832 /* Frameworks */,
+				F589E75E38AFFD49B3E62B23 /* main.c */,
+				2E017D139FA59758407755EE /* resources.sh */,
+				3AE813DAD595CAA8B0FA0019 /* xcode.sh */,
+				9A1AFF34ECA222A45DAFAA3E /* mac.sh */,
+				566E12EA1D9119DF76011251 /* Assets.xcassets */,
+				EF920B64AA9456744AAB653B /* Mac.plist */,
+				08D6A7EBA91726AE30DBA7A0 /* iPhone.plist */,
+			);
+			sourceTree = "<group>";
+		};
+		314B6DC21FEA3C78693DC832 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				485E274039BE723ED0B2D82C /* OS X */,
+				200665F731270AB33DACE499 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		485E274039BE723ED0B2D82C /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				5C1CD9B2C08D14B7268AD23F /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		137949C03FDDD8A708862807 /* Ambient TV iPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 735E9C4659A603DB3B918103 /* Build configuration list for PBXNativeTarget "Ambient TV iPhone" */;
+			buildPhases = (
+				74B01CAE5AF5544CEBA7129B /* Compile Rust */,
+				8D2DA6DE7B5A21E409CA81B1 /* Sources */,
+				BC06E30915CA3371FC028BAB /* Frameworks */,
+				8E250EEE779D3EE30B3E67CE /* Resources */,
+				E5A33E8AE7DD10A7DA3A6806 /* Package feed and artwork */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Ambient TV iPhone";
+			productName = "Ambient TV iPhone";
+			productReference = D2412054D8D9809D34C5ED80 /* Ambient TV iPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+		76F632DD49C48749C2B804E6 /* Ambient TV Mac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1613067751586AFFA13EF05F /* Build configuration list for PBXNativeTarget "Ambient TV Mac" */;
+			buildPhases = (
+				AC7D45B01FE04A2377DA2AAE /* Compile Rust */,
+				66F0B6C7D662BF455ABAE03A /* Sources */,
+				6F9AB712D67909E553C2E83B /* Frameworks */,
+				0C9706BD6D9C90918F101099 /* Resources */,
+				62ED9E8944F14002BF566C04 /* Package feed and artwork */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Ambient TV Mac";
+			productName = "Ambient TV Mac";
+			productReference = BADD63D6A75BEAF79F9DE0ED /* Ambient TV Mac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		203E88E263E8BCC06EE7A80D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = D20075DCFC62070EC7C67621 /* Build configuration list for PBXProject "AmbientTV" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 2FDBCBF746ED97314D64206A;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1844F74109DFB5826E783068 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				76F632DD49C48749C2B804E6 /* Ambient TV Mac */,
+				137949C03FDDD8A708862807 /* Ambient TV iPhone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0C9706BD6D9C90918F101099 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8E250EEE779D3EE30B3E67CE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1DA656DD8A0F274FAF437586 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		62ED9E8944F14002BF566C04 /* Package feed and artwork */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Package feed and artwork";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\" && sh apple/resources.sh \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"";
+		};
+		74B01CAE5AF5544CEBA7129B /* Compile Rust */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Rust";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libambient_apple.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh \"$SRCROOT/xcode.sh\"";
+		};
+		AC7D45B01FE04A2377DA2AAE /* Compile Rust */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Rust";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libambient_apple.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "sh \"$SRCROOT/xcode.sh\"";
+		};
+		E5A33E8AE7DD10A7DA3A6806 /* Package feed and artwork */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Package feed and artwork";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\" && sh apple/resources.sh \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		66F0B6C7D662BF455ABAE03A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D074D9DDB73F5BBCE467BF29 /* main.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8D2DA6DE7B5A21E409CA81B1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				222EEB9193E3393EE1D1FF16 /* main.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0E80EA81F55BB1A7E300A6DD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AMBIENT_CONFIG = local;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				INFOPLIST_FILE = iPhone.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(DERIVED_FILE_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lambient_apple",
+					"-lobjc",
+					"-lc++",
+					"-liconv",
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					Foundation,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreText,
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					ImageIO,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					Security,
+					"-framework",
+					Network,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					UIKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hmerritt.ambient.tv;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		212572B31D8F1DBE9510EF48 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		26BB142410AC37BB758C3568 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AMBIENT_CONFIG = local;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				INFOPLIST_FILE = Mac.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(DERIVED_FILE_DIR)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lambient_apple",
+					"-lobjc",
+					"-lc++",
+					"-liconv",
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					Foundation,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreText,
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					ImageIO,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					Security,
+					"-framework",
+					Network,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					AppKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hmerritt.ambient.tv;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Release;
+		};
+		AAA131C6AC6743AA0C616793 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AMBIENT_CONFIG = local;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				INFOPLIST_FILE = Mac.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(DERIVED_FILE_DIR)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lambient_apple",
+					"-lobjc",
+					"-lc++",
+					"-liconv",
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					Foundation,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreText,
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					ImageIO,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					Security,
+					"-framework",
+					Network,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					AppKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hmerritt.ambient.tv.next;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Debug;
+		};
+		AD419703709258A906EE067C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AMBIENT_CONFIG = local;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				INFOPLIST_FILE = iPhone.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(DERIVED_FILE_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lambient_apple",
+					"-lobjc",
+					"-lc++",
+					"-liconv",
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					Foundation,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreText,
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					ImageIO,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					Security,
+					"-framework",
+					Network,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					UIKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hmerritt.ambient.tv.next;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D7459EA085EF771F1B956833 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1613067751586AFFA13EF05F /* Build configuration list for PBXNativeTarget "Ambient TV Mac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26BB142410AC37BB758C3568 /* Release */,
+				AAA131C6AC6743AA0C616793 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		735E9C4659A603DB3B918103 /* Build configuration list for PBXNativeTarget "Ambient TV iPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E80EA81F55BB1A7E300A6DD /* Release */,
+				AD419703709258A906EE067C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D20075DCFC62070EC7C67621 /* Build configuration list for PBXProject "AmbientTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				212572B31D8F1DBE9510EF48 /* Debug */,
+				D7459EA085EF771F1B956833 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 203E88E263E8BCC06EE7A80D /* Project object */;
+}

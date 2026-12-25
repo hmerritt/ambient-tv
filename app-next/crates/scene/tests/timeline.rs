@@ -263,3 +263,28 @@ fn tv_layout() {
     view.draw(&mut rec, &t, 6100);
     assert_eq!(rec.labels[0].0, "12:45");
 }
+
+#[test]
+fn portrait_safe_area_and_live_resize_keep_the_same_scene() {
+    let mut time = Timeline::new(120);
+    time.show(0);
+    let credit = Credits::from(&data::Item {
+        description: "lake".into(),
+        attribution: "artist".into(),
+        ..Default::default()
+    });
+    let mut layout = tv_overlay();
+    layout.credits = Some(&credit);
+    layout.screen = Rect(0., 0., 780., 1688.);
+    let mut narrow = Recording::default();
+    layout.draw_in(&mut narrow, &time, 5000, Rect(0., 100., 780., 1520.));
+    assert_eq!(narrow.labels[0].2, (740., 1464.));
+    assert!(narrow.labels[2].2 .1 > narrow.labels[0].2 .1);
+    assert_eq!(narrow.labels[1].2, (40., 1584.));
+    layout.screen = Rect(0., 0., 1688., 780.);
+    let mut wide = Recording::default();
+    layout.draw_in(&mut wide, &time, 5000, Rect(90., 0., 1508., 740.));
+    assert_eq!(wide.labels[0].2, (1488., 670.));
+    assert_eq!(wide.labels[1].2, (200., 650.));
+    assert_eq!(time.since, 0);
+}

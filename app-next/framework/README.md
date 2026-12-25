@@ -1,4 +1,6 @@
-# Rust Android starter
+# Rust runtime and Android starter
+
+The runtime exposes shared events, timing, drawing and [media interfaces](src/backend.rs). The [Apple backend](src/apple/) supports macOS and iOS with Metal. See the [Apple build guide](../apple/README.md) in the parent project. The standalone starter below targets Android.
 
 Copy this directory as a unit. Its Cargo workspace owns the runtime and a second consumer in **starter/**. No parent project, network client, JS runtime or publishing account is needed. The sample draws one tile, changes its color and label on tap or remote Select, and sleeps between events.
 

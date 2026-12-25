@@ -409,3 +409,40 @@ impl crate::Draw for Canvas {
         Canvas::text(self, value, size, limit, pos, anchor, rgb, alpha)
     }
 }
+
+#[cfg(feature = "media-codec")]
+impl crate::backend::Canvas for Canvas {
+    type Photo = GlobalRef;
+    fn screen(&self) -> Rect {
+        Canvas::screen(self)
+    }
+    fn scale(&self) -> (f32, f32) {
+        (self.density, self.text_scale)
+    }
+    fn clear(&mut self, rgb: u32) {
+        Canvas::clear(self, rgb)
+    }
+    fn icon(&mut self, id: u64, path: &str) {
+        Canvas::icon(self, id, path);
+    }
+    fn upload(&mut self, id: u64, photo: GlobalRef) -> bool {
+        Canvas::upload(self, id, photo)
+    }
+    fn remove(&mut self, id: u64) {
+        Canvas::remove(self, id)
+    }
+    fn play(
+        &mut self,
+        id: u64,
+        src: std::sync::Arc<dyn crate::backend::Source>,
+        after: Option<crate::backend::Release>,
+    ) -> bool {
+        Canvas::play(self, id, src, after)
+    }
+    fn video_status(&mut self, id: u64) -> crate::backend::Status {
+        Canvas::video_status(self, id)
+    }
+    fn freeze(&mut self, id: u64) -> Option<crate::backend::Release> {
+        Canvas::freeze(self, id)
+    }
+}

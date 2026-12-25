@@ -1,0 +1,13 @@
+[package]
+name = "ambient-apple"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+ambient-application = { path = "../application" }
+runtime-core = { path = "../../framework" }
+data = { path = "../data" }
+serde_json = "1"

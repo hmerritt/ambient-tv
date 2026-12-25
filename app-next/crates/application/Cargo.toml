@@ -1,0 +1,10 @@
+[package]
+name = "ambient-application"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+data = { path = "../data" }
+scene = { path = "../scene" }
+runtime-core = { path = "../../framework" }
+serde_json = "1"

@@ -23,3 +23,24 @@ ash = { version = "0.38", optional = true, default-features = false, features = 
 lto = "thin"
 panic = "abort"
 
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", "objc2-core-foundation", "NSObject", "NSData", "NSURL", "NSError", "NSDictionary", "NSProcessInfo", "NSValue", "NSArray", "NSPathUtilities"] }
+objc2-core-media = { version = "0.3", features = ["CMTime"] }
+metal = "0.33"
+foreign-types = "0.5"
+core-graphics = "0.25"
+core-foundation = "0.10"
+core-text = "22"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVAsset", "AVAssetResourceLoader", "AVPlayer", "AVPlayerItem", "AVPlayerItemOutput", "dispatch2", "objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "objc2", "CVPixelBuffer", "CVBuffer", "CVImageBuffer"] }
+objc2-core-location = { version = "0.3", default-features = false, features = ["std", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow", "NSView", "NSGraphics", "NSEvent", "NSMenu", "NSMenuItem", "NSRunningApplication", "objc2-core-foundation"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIResponder", "UIView", "UIGeometry", "UIWindow", "UIWindowScene", "UIViewController", "UIApplication", "UIScene", "UISceneSession", "UISceneOptions", "UIScreen", "objc2-core-foundation"] }

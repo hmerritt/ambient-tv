@@ -12,3 +12,5 @@ config/local.json
 __pycache__/
 
 evidence/
+xcuserdata/
+*.xcuserstate

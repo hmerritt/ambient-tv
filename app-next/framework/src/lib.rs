@@ -1,6 +1,9 @@
-//! Platform-independent events and timing. The Android backend is only linked on device.
+//! Platform-independent events, media interfaces and timing.
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+pub mod apple;
+pub mod backend;
 #[cfg(all(target_os = "android", feature = "media-codec"))]
 pub mod media;
 #[cfg(any(test, all(target_os = "android", feature = "media-codec")))]
@@ -15,6 +18,7 @@ pub enum Event {
     Key(i32),
     Resize,
     LowMemory,
+    LocationChanged,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wait {

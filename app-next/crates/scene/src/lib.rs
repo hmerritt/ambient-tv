@@ -233,7 +233,14 @@ pub struct Overlay<'a> {
 }
 impl Overlay<'_> {
     pub fn draw(&self, c: &mut impl runtime_core::Draw, t: &Timeline, now: u64) {
-        let Rect(_, _, w, h) = self.screen;
+        self.draw_in(c, t, now, self.screen);
+    }
+
+    /// Media and the contrast gradient are edge-to-edge. Labels respect cutouts.
+    pub fn draw_in(&self, c: &mut impl runtime_core::Draw, t: &Timeline, now: u64, safe: Rect) {
+        let Rect(left, top, w, h) = safe;
+        let right = left + w;
+        let bottom = top + h;
         let (d, s) = (self.dp, self.sp);
         let white = 0xffffff;
         if t.overlay == NEVER {
@@ -242,7 +249,7 @@ impl Overlay<'_> {
                 title,
                 15. * s,
                 w,
-                (w / 2., h / 2.),
+                (left + w / 2., top + h / 2.),
                 (0.5, 0.5),
                 0x444444,
                 1.,
@@ -254,20 +261,29 @@ impl Overlay<'_> {
             return;
         }
         let alpha = fade(now, t.overlay, FADE);
-        c.fill(Rect(0., h * 0.8, w, h * 0.2), 0, 0., 0.7 * alpha);
+        let stacked = w < 600. * d;
+        let inset = if stacked { 20. * d } else { 55. * d };
+        let baseline = bottom - if stacked { 78. * d } else { 35. * d };
+        let Rect(_, _, sw, sh) = self.screen;
+        let shade = if stacked {
+            (sh * 0.28).max(160. * d + (sh - bottom)).min(sh)
+        } else {
+            (sh * 0.2).max(108. * d + (sh - bottom)).min(sh)
+        };
+        c.fill(Rect(0., sh - shade, sw, shade), 0, 0., 0.7 * alpha);
         let (cw, ch) = c.text(
             self.clock,
             45. * s,
             w,
-            (w - 55. * d, h - 35. * d),
+            (right - inset, baseline),
             (1., 1.),
             white,
             alpha * 0.9,
         );
         if let Some((weather, start)) = self.weather {
             let a = alpha * fade(now, start, 1000);
-            let x = w - 108. * d - cw;
-            let y = h - 26. * d - ch * 0.5;
+            let x = right - inset - 53. * d - cw;
+            let y = baseline + 9. * d - ch * 0.5;
             c.image(WEATHER, Rect(x, y - 14. * d, 28. * d, 28. * d), a);
             c.text(
                 &format!("{}°", (weather.temp + 0.5).floor() as i32),
@@ -281,28 +297,33 @@ impl Overlay<'_> {
         }
         if let Some(credits) = self.credits.filter(|_| now > t.since + 1364) {
             let a = fade(now, t.since + 1364, FADE) * alpha * 0.8;
-            let (x, mut y) = (55. * d, h - 45. * d);
+            let (x, mut y) = (
+                left + inset,
+                bottom - if stacked { 18. * d } else { 45. * d },
+            );
+            let limit = if stacked {
+                w - 2. * inset
+            } else {
+                (w - 2. * inset - cw - 150. * d).clamp(60. * d, 350. * d)
+            };
             if !credits.by.is_empty() {
                 y -= c
-                    .text(&credits.by, 10. * s, 350. * d, (x, y), (0., 1.), white, a)
+                    .text(&credits.by, 10. * s, limit, (x, y), (0., 1.), white, a)
                     .1
                     + 4. * d;
             }
-            c.text(
-                &credits.title,
-                13. * s,
-                350. * d,
-                (x, y),
-                (0., 1.),
-                white,
-                a,
-            );
+            c.text(&credits.title, 13. * s, limit, (x, y), (0., 1.), white, a);
         }
         let a = t.arrow(now);
         if a > 0. {
             c.image(
                 CHEVRON,
-                Rect(w - 72.5 * d, h / 2. - 17.5 * d, 35. * d, 35. * d),
+                Rect(
+                    right - inset - 17.5 * d,
+                    top + h / 2. - 17.5 * d,
+                    35. * d,
+                    35. * d,
+                ),
                 a,
             );
         }

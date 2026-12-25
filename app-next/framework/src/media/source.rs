@@ -8,12 +8,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-/// Called on extractor threads. Cancel must be nonblocking and wake in-flight reads.
-pub trait Source: Send + Sync {
-    fn size(&self) -> Option<u64>;
-    fn read_at(&self, position: u64, buf: &mut [u8]) -> Option<usize>;
-    fn cancel(&self);
-}
+pub use crate::backend::Source;
 type Registry = Mutex<HashMap<i64, (Wake, Arc<dyn Source>)>>;
 pub(super) static SIGNALS: OnceLock<Registry> = OnceLock::new();
 fn lookup(token: i64) -> Option<Arc<dyn Source>> {

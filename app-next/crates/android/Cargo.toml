@@ -12,8 +12,6 @@ vulkan = ["runtime-core/vulkan"]
 frame-stats = ["runtime-core/frame-stats"]
 
 [dependencies]
-scene = {path="../scene"}
-data = {path="../data"}
+ambient-application = {path="../application"}
 runtime-core = {path="../../framework",features=["media-codec"]}
-serde_json = "1"
 

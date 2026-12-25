@@ -1,3 +1,23 @@
+# Cross-platform verification
+
+Run `cargo test --workspace --locked` from `app-next` and `cargo test --locked -p runtime-core` from `app-next/framework`. The controller tests exercise stale results after a skip, suspension, holding a frame with one decoder, and waiting for the replacement video before starting a transition. The scene tests cover portrait safe areas, landscape resizing, and the original TV layout.
+
+## Apple playback checks
+
+See the [build instructions](apple/README.md). Use synthetic feeds for reproducible checks.
+
+| Check | Expected behavior |
+| --- | --- |
+| Mixed feed | A still or video appears, credits fade in, and playback moves between photos and clips. |
+| Clips with one decoder | The old frame remains visible while the replacement starts. A single clip loops. |
+| Broken feed | A missing MP4 leaves the last good picture visible and allows a valid photo to play. |
+| Controls and VoiceOver | The scene describes the time and credits. One activation shows the arrow, the next skips. |
+| Mac window | Resizing and full screen preserve playback. Minimizing suspends it. Relaunch restores the frame. |
+| iPhone | Portrait and both landscape orientations keep text clear of cutouts. Lock and unlock resume the same item. |
+| Location and network | With weather configured, exercise permission grant and denial. Check that metered paths defer speculative media. |
+
+The local Mac check used the command line build with loopback media. On 25 December 2026, Xcode 27.3 built and installed the Debug demo on an iPhone 18 Pro simulator running iOS 27.3 (24C64). The mixed feed alternated between photos and video. The first tap revealed the arrow, the second skipped to a new clip, and playback continued through a rotation to landscape and back to portrait. The clock and credits remained visible in both layouts. Reproduce this check with `./apple/demo.command --iphone mixed`. The regular Debug app also played photos and the Forest Dreams MP4 from the live Android feed without a local media server. Physical iPhone testing is still outstanding.
+
 # Android verification report
 
 Local run on 23 December 2026. The baseline was Ambient TV 1.10.18, code 40. The native candidate was built as 2.0.0, code 41. Only local development and test signatures were used. The production bundle has not been published.
