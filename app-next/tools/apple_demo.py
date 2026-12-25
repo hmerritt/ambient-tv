@@ -1,4 +1,4 @@
-"""Launch the configured iPhone app or run a local synthetic playback scenario."""
+"""Launch the configured Mac or iPhone app or run a synthetic playback scenario."""
 import argparse
 from http.server import ThreadingHTTPServer
 import json
@@ -31,6 +31,21 @@ def choose_phone(devices):
     if not phones:
         raise SystemExit("No iPhone simulator available. Install an iOS runtime in Xcode Settings > Components.")
     return max(phones, key=lambda entry: entry[:2])[2]
+
+
+def run_mac(profile):
+    demo = profile == "fixture"
+    build = Path("build/Demo" if demo else "build/Debug")
+    print(f"Running on Mac with config/{profile}.json", flush=True)
+    subprocess.run(["apple/mac.sh"], check=True, env=dict(
+        os.environ, CONFIGURATION="Debug", AMBIENT_CONFIG=profile,
+        AMBIENT_DEMO="1" if demo else "0", AMBIENT_BUILD_DIR=str(build),
+    ))
+    app = build / "Ambient TV.app"
+    if not demo:
+        return subprocess.call(["open", app])
+    with tempfile.TemporaryDirectory(prefix="ambient-demo-") as home:
+        return subprocess.call([app / "Contents/MacOS/Ambient TV"], env=dict(os.environ, HOME=home))
 
 
 def run_phone(profile):
@@ -74,11 +89,12 @@ def main():
     parser.add_argument("--iphone", action="store_true")
     parser.add_argument("scenario", nargs="?", help="Explicit synthetic feed, e.g. mixed or clips")
     args = parser.parse_args()
+    launch = run_phone if args.iphone else run_mac
     config = Path("config/local.json")
-    if args.iphone and args.scenario is None and config.is_file():
+    if args.scenario is None and config.is_file():
         settings = json.loads(config.read_text(encoding="utf-8"))
         if settings.get("server") or settings.get("rss"):
-            return run_phone("local")
+            return launch("local")
 
     # Importing fixtures generates test media. A configured app needs neither
     # ffmpeg nor a server on the Mac.
@@ -87,15 +103,11 @@ def main():
     import fixtures
     if args.scenario and args.scenario not in fixtures.feeds:
         parser.error("Unknown scenario. Choose from " + ", ".join(fixtures.feeds))
-    program = Path(os.environ["AMBIENT_BUILD_DIR"]) / "Ambient TV.app/Contents/MacOS/Ambient TV"
     with LocalServer(("127.0.0.1", fixtures.port), fixtures.Handler) as server:
         server.scenario = args.scenario or "mixed"
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            if args.iphone:
-                return run_phone("fixture")
-            with tempfile.TemporaryDirectory(prefix="ambient-demo-") as home:
-                return subprocess.call([program], env=dict(os.environ, HOME=home))
+            return launch("fixture")
         finally:
             server.shutdown()
 

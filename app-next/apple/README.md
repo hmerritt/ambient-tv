@@ -4,13 +4,15 @@ Run the commands below from `app-next`. Use rustup with the repository toolchain
 
 ## Try it on a Mac
 
-With Apple's Command Line Tools, Python 3 and ffmpeg with libx264 installed, double-click `apple/demo.command` or run
+With Apple's Command Line Tools and Python 3 installed, double-click `apple/demo.command` or run
 
 ```sh
 ./apple/demo.command
 ```
 
-The launcher builds an ad hoc signed app under `build/Demo`, serves generated media on 127.0.0.1 port 8765 and runs with temporary playback data. Quit the app to stop the server. The demo bundle needs that server on each launch. The optional argument selects a scenario, for example `./apple/demo.command clips` for video handoffs or `./apple/demo.command broken` for recovery from a missing clip.
+With a server or RSS feed in `config/local.json`, the launcher builds and opens `build/Debug/Ambient TV.app`. The app reads the feed directly and keeps running after the command exits.
+
+Without a configured feed, or when you specify a scenario such as `./apple/demo.command mixed`, the launcher builds a separate app under `build/Demo` with temporary playback data. This mode needs ffmpeg with libx264 and an open terminal to serve generated media on 127.0.0.1 port 8765. Quit the app to stop the server. Try `clips` for video handoffs or `broken` for recovery from a missing clip.
 
 Click or press Space, Return or Right Arrow to show the skip arrow. Repeat within eight seconds to skip. Drag the window edges to resize. Use the green window button or Control-Command-F to toggle native full screen. The window remembers its frame. The Mac target is a standalone app.
 

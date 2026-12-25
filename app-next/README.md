@@ -4,7 +4,7 @@ Ambient TV Next is a standalone Rust app for Android, macOS and iPhone. All thre
 
 ## Mac and iPhone
 
-Run `./apple/demo.command` on a Mac to try synthetic photos and video without credentials. For an iPhone, open [AmbientTV.xcodeproj](apple/AmbientTV.xcodeproj) and choose **Ambient TV iPhone**. The [Apple setup guide](apple/README.md) covers dependencies, the simulator, device signing and production feeds.
+Run `./apple/demo.command` on Mac or `./apple/demo.command --iphone` for the iPhone simulator. Both use the feed in `config/local.json` by default. Without a configured feed, or when you add `mixed`, they play generated photos and video. The [Apple setup guide](apple/README.md) covers dependencies, the simulator, device signing and production feeds.
 
 ## Android
 
